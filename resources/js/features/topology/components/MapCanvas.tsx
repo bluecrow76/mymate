@@ -19,7 +19,7 @@ import { AlignBottom, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, Ali
 import { DeviceDialog, cloneDefaults, type DeviceDialogDefaults } from '../../devices/components/DeviceDialog';
 import { useContrast, useTheme } from '../../../lib/theme';
 import { useMapConfig } from '../../geo/api/geo';
-import { fitPadding, useFitMap } from '../lib/fitMap';
+import { fitMaxZoom as fitMaxZoomOf, fitPadding, useFitMap } from '../lib/fitMap';
 import { DeviceNode } from '../nodes/DeviceNode';
 import { MapPortalNode } from '../nodes/MapPortalNode';
 import { ChildMapNode } from '../nodes/ChildMapNode';
@@ -231,7 +231,7 @@ export function MapCanvas() {
     const mapFit = mapConfig?.fit;
     const fitMap = useFitMap(mapFit);
     const fitPad = fitPadding(mapFit, highContrast);
-    const fitMaxZoom = (mapFit?.max_zoom ?? 200) / 100;
+    const fitMaxZoom = fitMaxZoomOf(mapFit);
     // The toolbar is a strip above the map (not an overlay), so the canvas starts below it. Its
     // height changes when the rows wrap, so measure it instead of hard-coding one.
     // A state-held element (not a ref + [] effect): the map shows "Loading..." first, so the toolbar

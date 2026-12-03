@@ -67,7 +67,7 @@ function GeoFlowInner() {
                 tileUrl={config?.enabled ? config.tile_url : null}
                 attribution={config?.attribution}
                 fitKey={activeMapId}
-                fit={config?.fit}
+                fit={config?.fit_geo}
                 selectedDeviceId={selectedDeviceId}
                 onDeviceClick={selectDevice}
                 // Moving a pin is a write, so only an admin gets to drag (the API refuses anyone

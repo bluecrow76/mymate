@@ -56,8 +56,11 @@ class PublicWallController extends Controller
                 ->values()->all();
         }
 
-        // `share.fit`: how the wallboard frames the map, the same as the Map page (Settings > Engine).
-        return response()->json(['data' => $data, 'share' => ['view' => $share->view, 'fit' => app(MapFitSettings::class)->get()]])
+        // How the wallboard frames the map (Settings > Engine > Maps): `fit` for the logical view,
+        // `fit_geo` for the geographic one, which frames like geographic mode on the Map page.
+        $fit = app(MapFitSettings::class);
+
+        return response()->json(['data' => $data, 'share' => ['view' => $share->view, 'fit' => $fit->resolved('wall'), 'fit_geo' => $fit->resolved('geo')]])
             ->header('Cache-Control', 'no-store');
     }
 
