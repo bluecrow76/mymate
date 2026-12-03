@@ -1,5 +1,6 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/apiClient';
+import type { MapFit } from '../../topology/lib/fitMap';
 
 export interface MapConfig {
     enabled: boolean;
@@ -12,6 +13,8 @@ export interface MapConfig {
     geo_pulse_ms?: number;
     /** The closest the Geo page zooms by itself (search, cluster clicks, coordinates), 10-19. */
     geo_auto_zoom_max?: number;
+    /** How Fit to view frames a map (Settings > Engine > Maps). The public wallboard's map-config leaves it out. */
+    fit?: MapFit;
 }
 
 /** Tile URL + attribution for the geo overlay (from server config). */

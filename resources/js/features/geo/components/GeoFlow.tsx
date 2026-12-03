@@ -8,6 +8,7 @@ import { DeviceNode } from '../../topology/nodes/DeviceNode';
 import { UtilEdge } from '../../topology/edges/UtilEdge';
 import { OspfCostControl } from '../../topology/components/OspfCostControl';
 import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/lib/edgeData';
+import { useFitMap, type MapFit } from '../../topology/lib/fitMap';
 import { GeoStackNode } from './GeoStackNode';
 import { GeoTileLayer } from './GeoTileLayer';
 import { LayerToggle, loadLayerPrefs, persistLayerPrefs, type LayerPrefs } from './geoLayers';
@@ -48,6 +49,7 @@ type Props = {
     tileUrl: string | null;
     attribution?: string;
     fitKey: number | string | null; // frames the map once per key (the map id)
+    fit?: MapFit; // padding and alignment for that framing (Settings > Engine > Maps)
     selectedDeviceId?: number | null;
     onDeviceClick?: (id: number) => void;
     onDevicesMoved?: (moves: GeoMove[]) => void; // omit for a read-only view (public wallboard)
@@ -71,10 +73,13 @@ type Props = {
  * cleaner planning view (GitHub #22).
  */
 export function GeoFlow({
-    devices, links, memberIds, tileUrl, attribution, fitKey, selectedDeviceId = null,
+    devices, links, memberIds, tileUrl, attribution, fitKey, fit, selectedDeviceId = null,
     onDeviceClick, onDevicesMoved, emptyHint, topLeft, notes, noteHandlers, onConnectDevices, unplaced, onPlaceDevice,
 }: Props) {
-    const { fitView, screenToFlowPosition } = useReactFlow();
+    const { screenToFlowPosition } = useReactFlow();
+    // The Map page's padding and alignment, but its own 4x ceiling: the basemap is drawn at a base
+    // zoom (lib/mercator) that 4x on top of keeps around street level.
+    const fitMap = useFitMap(fit, { maxZoom: 4 });
     const wrapRef = useRef<HTMLDivElement>(null);
     const [showUnplaced, setShowUnplaced] = useState(false);
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -226,8 +231,8 @@ export function GeoFlow({
     useEffect(() => {
         if (fitKey == null || nodes.length === 0 || fitted.current === fitKey) return;
         fitted.current = fitKey;
-        setTimeout(() => fitView({ padding: 0.2, maxZoom: 4, duration: 300 }), 60);
-    }, [nodes, fitKey, fitView]);
+        setTimeout(() => fitMap({ duration: 300 }), 60);
+    }, [nodes, fitKey, fitMap]);
 
     return (
         <div ref={wrapRef} className="relative h-full">

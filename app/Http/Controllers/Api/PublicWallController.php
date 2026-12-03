@@ -12,6 +12,7 @@ use App\Models\MapNote;
 use App\Models\MapShare;
 use App\Support\DeviceGeo;
 use App\Support\MapDetail;
+use App\Support\MapFitSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,7 +56,8 @@ class PublicWallController extends Controller
                 ->values()->all();
         }
 
-        return response()->json(['data' => $data, 'share' => ['view' => $share->view]])
+        // `share.fit`: how the wallboard frames the map, the same as the Map page (Settings > Engine).
+        return response()->json(['data' => $data, 'share' => ['view' => $share->view, 'fit' => app(MapFitSettings::class)->get()]])
             ->header('Cache-Control', 'no-store');
     }
 

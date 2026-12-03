@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Device;
 use App\Models\SiteLink;
 use App\Support\DeviceGeo;
+use App\Support\MapFitSettings;
 use App\Support\Settings;
 use App\Support\SiteLinkLiveness;
 use App\Support\Visibility;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\Http;
 class GeoController extends Controller
 {
     /** Tile URL + attribution for the Leaflet overlay; geo is disabled when tile_url is empty. */
-    public function config(Settings $settings): JsonResponse
+    public function config(Settings $settings, MapFitSettings $fit): JsonResponse
     {
         $tileUrl = (string) config('mymate.map.tile_url', '');
 
@@ -37,6 +38,8 @@ class GeoController extends Controller
             'geo_pulse_ms' => self::pulseMs(),
             // The closest the Geo page zooms by itself (search, cluster clicks, coordinates).
             'geo_auto_zoom_max' => max(10, min(19, (int) config('mymate.geomap.auto_zoom_max', 16))),
+            // How Fit to view frames a map (Settings > Engine > Maps).
+            'fit' => $fit->get(),
         ]]);
     }
 

@@ -1733,6 +1733,7 @@ paths:
                       geo_auto_zoom_max:
                         type: integer
                         description: The closest the Geo page zooms by itself, for search, cluster clicks and coordinates (MYMATE_GEOMAP_AUTO_ZOOM_MAX, 10-19).
+                      fit: { $ref: "#/components/schemas/MapFit" }
 
   # ------------------------------------------------------------------ Links
   /links:
@@ -2663,6 +2664,32 @@ paths:
         "200":
           description: Effective settings.
         "422": { $ref: "#/components/responses/ValidationError" }
+  /settings/map-fit:
+    get:
+      tags: [Settings]
+      summary: How Fit to view frames a map
+      description: Readable by any operator. The map pages also get it from /map-config, wallboards from their share.
+      responses:
+        "200":
+          description: The effective settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/MapFit" }
+    put:
+      tags: [Settings]
+      summary: Update how Fit to view frames a map
+      description: Admin only. top_gap is 0-50 for pct, 0-400 for px, and ignored for sides.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MapFit" }
+      responses:
+        "200": { description: Updated; returns the saved settings. }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /settings/mail:
     get:
       tags: [Settings]
@@ -2940,6 +2967,17 @@ components:
           schema: { $ref: "#/components/schemas/ValidationError" }
 
   schemas:
+    MapFit:
+      type: object
+      description: How Fit to view frames a map (the button, a map's first open, Tidy, wallboards and geographic mode).
+      required: [padding, padding_high_contrast, align, top_gap_unit, top_gap, max_zoom]
+      properties:
+        padding: { type: integer, minimum: 0, maximum: 100, description: "% of space left around the map's contents." }
+        padding_high_contrast: { type: integer, minimum: 0, maximum: 100 }
+        align: { type: string, enum: [centre, top], description: "centre: spare space split above and below. top: the map sits just under the toolbar." }
+        top_gap_unit: { type: string, enum: [sides, pct, px], description: "The gap above the map when aligned to the top: the same as the side gap, % of the canvas height, or pixels." }
+        top_gap: { type: integer, minimum: 0 }
+        max_zoom: { type: integer, minimum: 50, maximum: 400, description: The closest Fit to view zooms in, in %. }
     CommandTemplateWrite:
       type: object
       required: [name, command, timeout]

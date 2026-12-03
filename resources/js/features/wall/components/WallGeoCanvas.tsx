@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { GeoFlow } from '../../geo/components/GeoFlow';
-import { useWallDevices, useWallLinks, useWallMap, useWallMapConfig } from '../api/wall';
+import { useWallDevices, useWallFit, useWallLinks, useWallMap, useWallMapConfig } from '../api/wall';
 
 /**
  * The geo view of a shared wallboard (GitHub #37). The same GeoFlow canvas the authenticated geo
@@ -11,6 +11,7 @@ export function WallGeoCanvas() {
     const { data: devices } = useWallDevices();
     const { data: links } = useWallLinks();
     const { data: config } = useWallMapConfig(true);
+    const { data: fit } = useWallFit();
 
     const memberIds = useMemo(() => new Set((mapDetail?.positions ?? []).map((p) => p.device_id)), [mapDetail]);
 
@@ -26,6 +27,7 @@ export function WallGeoCanvas() {
             tileUrl={config?.enabled ? config.tile_url : null}
             attribution={config?.attribution}
             fitKey={mapDetail?.id ?? null}
+            fit={fit}
             emptyHint="Devices show up here once they have a location."
             notes={mapDetail?.map_notes}
         />
