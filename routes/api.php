@@ -35,6 +35,7 @@ use App\Http\Controllers\Api\MailSettingController;
 use App\Http\Controllers\Api\MaintenanceWindowController;
 use App\Http\Controllers\Api\MapBackgroundController;
 use App\Http\Controllers\Api\MapController;
+use App\Http\Controllers\Api\MapFitSettingController;
 use App\Http\Controllers\Api\MapPlaybackController;
 use App\Http\Controllers\Api\MapShareController;
 use App\Http\Controllers\Api\OutageController;
@@ -437,6 +438,10 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     // inheriting graph against it); the PUT is admin-only via RestrictWritesToAdmins.
     Route::get('settings/graph-style', [GraphSettingController::class, 'show'])->name('settings.graph-style.show');
     Route::put('settings/graph-style', [GraphSettingController::class, 'update'])->name('settings.graph-style.update');
+    // How Fit to view frames a map. GET is open to every operator; the PUT is admin-only via
+    // RestrictWritesToAdmins. The map pages read it through map-config, wallboards through their share.
+    Route::get('settings/map-fit', [MapFitSettingController::class, 'show'])->name('settings.map-fit.show');
+    Route::put('settings/map-fit', [MapFitSettingController::class, 'update'])->name('settings.map-fit.update');
     // Outgoing mail server: SMTP config + a test send.
     Route::get('settings/mail', [MailSettingController::class, 'show'])->name('settings.mail.show');
     Route::put('settings/mail', [MailSettingController::class, 'update'])->name('settings.mail.update');

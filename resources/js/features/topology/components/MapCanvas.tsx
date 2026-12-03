@@ -18,6 +18,8 @@ import '@xyflow/react/dist/style.css';
 import { AlignBottom, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, AlignRight, AlignTop, ArrowCounterClockwise, ArrowsOutCardinal, CaretDown, CircleDashed, ClipboardText, Columns, Copy, CopySimple, Cube, DoorOpen, DotsNine, DotsThreeVertical, EyeSlash, Globe, Graph, GridFour, ImageSquare, Info, LineSegment, LinkBreak, MagnetStraight, Note, PencilSimple, Plus, PushPin, Rows, Sparkle, TrashSimple, TreeStructure, WaveSine } from '@phosphor-icons/react';
 import { DeviceDialog, cloneDefaults, type DeviceDialogDefaults } from '../../devices/components/DeviceDialog';
 import { useContrast, useTheme } from '../../../lib/theme';
+import { useMapConfig } from '../../geo/api/geo';
+import { fitPadding, useFitMap } from '../lib/fitMap';
 import { DeviceNode } from '../nodes/DeviceNode';
 import { MapPortalNode } from '../nodes/MapPortalNode';
 import { ChildMapNode } from '../nodes/ChildMapNode';
@@ -222,8 +224,14 @@ export function MapCanvas() {
     const showGrid = useMapGrid();
     const gridSize = useMapGridSize();
     const gridColor = useMapGridColor(theme === 'light' ? 'light' : 'dark');
-    // Fit tighter in high contrast so nodes (and their text) land as large as the screen allows.
-    const fitPad = highContrast ? 0.08 : 0.3;
+    // How Fit to view frames the map (Settings > Engine > Maps): padding (tighter in high contrast,
+    // so nodes and their text land as large as the screen allows), centred or at the top, and the
+    // closest it zooms in. Until the server's values arrive, today's defaults.
+    const { data: mapConfig, isPending: mapConfigPending } = useMapConfig();
+    const mapFit = mapConfig?.fit;
+    const fitMap = useFitMap(mapFit);
+    const fitPad = fitPadding(mapFit, highContrast);
+    const fitMaxZoom = (mapFit?.max_zoom ?? 200) / 100;
     // The toolbar is a strip above the map (not an overlay), so the canvas starts below it. Its
     // height changes when the rows wrap, so measure it instead of hard-coding one.
     // A state-held element (not a ref + [] effect): the map shows "Loading..." first, so the toolbar
@@ -798,13 +806,14 @@ export function MapCanvas() {
     // map exactly once (no churn on live util ticks) and refits when you switch back later.
     const fittedMapRef = useRef<number | null>(null);
     useEffect(() => {
-        if (activeMapId === null || mapDevices.length === 0) return;
+        // Wait for the fit settings (or their failure), so a top-aligned map isn't framed centred first.
+        if (activeMapId === null || mapDevices.length === 0 || mapConfigPending) return;
         if (fittedMapRef.current === activeMapId) return;
         fittedMapRef.current = activeMapId;
         // Delay lets setNodes flush to React Flow\'s store (incl. node measurement) before framing.
-        const t = setTimeout(() => fitView({ padding: fitPad, duration: 600 }), 140);
+        const t = setTimeout(() => fitMap({ duration: 600 }), 140);
         return () => clearTimeout(t);
-    }, [activeMapId, mapDevices, fitView, fitPad]);
+    }, [activeMapId, mapDevices, fitMap, mapConfigPending]);
 
     // Apply a computed {id -> position} map to the canvas + persist each per-map, then frame.
     // `fit: false` keeps the viewport where it is (aligning a few cards shouldn't re-frame the map).
@@ -815,9 +824,9 @@ export function MapCanvas() {
             // One request for the whole layout (not one per device), so a big Tidy can't half-land.
             const devices = Object.entries(pos).map(([id, p]) => ({ id: Number(id), x: p.x, y: p.y }));
             if (devices.length) savePositions.mutate({ mapId: activeMapId, devices });
-            if (opts.fit !== false) setTimeout(() => fitView({ padding: fitPad, duration: 600 }), 60);
+            if (opts.fit !== false) setTimeout(() => fitMap({ duration: 600 }), 60);
         },
-        [activeMapId, setNodes, savePositions, fitView, fitPad],
+        [activeMapId, setNodes, savePositions, fitMap],
     );
 
     // Snapshot the current on-canvas device positions (seeds the force layout + feeds Remove-overlaps).
@@ -1264,8 +1273,12 @@ export function MapCanvas() {
                     // Not selected: that would swap the sidebar away from Map tools after every drop.
                     addToMap.mutate({ mapId: activeMapId, deviceId, x: pos.x, y: pos.y }, { onSuccess: () => flashPlacedDevice(deviceId) });
                 }}
+                // React Flow's own first fit is always centred; a top-aligned map then slides up when
+                // the first-open fit above runs.
                 fitView
-                fitViewOptions={{ padding: fitPad }}
+                fitViewOptions={{ padding: fitPad, maxZoom: fitMaxZoom }}
+                // Room for the Fit to view maximum zoom when it's set past React Flow's default of 2x.
+                maxZoom={Math.max(2, fitMaxZoom)}
                 // React Flow's default minZoom is 0.5 - far too tight to fit a large map (dozens of
                 // 200px nodes), so fitView would clamp and land zoomed into a corner, especially on
                 // a phone. Allow it to zoom right out so the whole topology fits on any screen.
@@ -1315,7 +1328,7 @@ export function MapCanvas() {
                 )}
                 {/* Custom background image (GitHub #37) - self-contained layer + its admin panel. */}
                 <MapBackground mapId={activeMapId} />
-                <MapControls />
+                <MapControls fit={mapFit} />
                 <MiniMap
                     pannable
                     zoomable

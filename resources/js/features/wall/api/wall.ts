@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { wallToken } from '../../../lib/wall';
 import type { Device, Link, MapDetail } from '../../../types';
 import type { MapConfig } from '../../geo/api/geo';
+import type { MapFit } from '../../topology/lib/fitMap';
 
 // Dedicated client for the public wallboard (GitHub #15). Unlike the authenticated apiClient it
 // sends NO credentials and NO CSRF token - the share token in the path is the only capability,
@@ -32,15 +33,15 @@ export const wallKeys = {
 /** What a share shows (GitHub #37): the logical diagram, the geo map, or both with a switcher. */
 export type WallView = 'logical' | 'geo' | 'both';
 
-type WallMapResponse = { map: MapDetail; view: WallView };
+type WallMapResponse = { map: MapDetail; view: WallView; fit?: MapFit };
 
 // One poll feeds both hooks below (same key), each picking its half with `select`.
 function useWallMapQuery<T>(select: (r: WallMapResponse) => T) {
     return useQuery({
         queryKey: wallKeys.map,
         queryFn: async (): Promise<WallMapResponse> => {
-            const { data } = await wallClient.get<{ data: MapDetail; share?: { view?: WallView } }>(`${base()}/map`);
-            return { map: data.data, view: data.share?.view ?? 'logical' };
+            const { data } = await wallClient.get<{ data: MapDetail; share?: { view?: WallView; fit?: MapFit } }>(`${base()}/map`);
+            return { map: data.data, view: data.share?.view ?? 'logical', fit: data.share?.fit };
         },
         refetchInterval: POLL_MS,
         select,
@@ -49,6 +50,7 @@ function useWallMapQuery<T>(select: (r: WallMapResponse) => T) {
 
 const pickMap = (r: WallMapResponse) => r.map;
 const pickView = (r: WallMapResponse) => r.view;
+const pickFit = (r: WallMapResponse) => r.fit;
 
 export function useWallMap() {
     return useWallMapQuery(pickMap);
@@ -56,6 +58,11 @@ export function useWallMap() {
 
 export function useWallView() {
     return useWallMapQuery(pickView);
+}
+
+/** How the wallboard frames the map: the same Fit to view settings as the Map page. */
+export function useWallFit() {
+    return useWallMapQuery(pickFit);
 }
 
 /** Basemap tiles for a geo share. The server 404s it for a logical-only link, so only ask when geo. */

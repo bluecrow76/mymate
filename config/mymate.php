@@ -265,6 +265,20 @@ return [
         // returns to the default.
         'portals_toggle' => ! (($v = env('MYMATE_MAP_PORTALS_TOGGLE', true)) === false
             || in_array(strtolower(trim((string) $v)), ['false', '0', 'no', 'off'], true)),
+        // How Fit to view frames a map (the button, a map's first open, Tidy, wallboards and
+        // geographic mode). Defaults only: admins override them in Settings > Engine > Maps
+        // (App\Support\MapFitSettings). Padding is the % of space left around the map's contents.
+        'fit' => [
+            'padding' => env('MYMATE_MAP_FIT_PADDING', 30),
+            'padding_high_contrast' => env('MYMATE_MAP_FIT_PADDING_HIGH_CONTRAST', 8),
+            // centre: spare space split above and below. top: the map sits just under the toolbar.
+            'align' => env('MYMATE_MAP_FIT_ALIGN', 'centre'),
+            // The gap above the map when aligned to the top: "sides" (the same as the side gap),
+            // a share of the canvas height ("5%"), or pixels ("24px").
+            'top_gap' => env('MYMATE_MAP_FIT_TOP_GAP', 'sides'),
+            // The closest Fit to view zooms in, in % (a map of two devices stops here).
+            'max_zoom' => env('MYMATE_MAP_FIT_MAX_ZOOM', 200),
+        ],
     ],
 
     // The Geo map page (/geo).

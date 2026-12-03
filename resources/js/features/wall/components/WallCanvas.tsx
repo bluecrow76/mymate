@@ -5,12 +5,11 @@ import {
     Background,
     BackgroundVariant,
     ConnectionMode,
-    useReactFlow,
     type Node,
     type Edge,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { useTheme } from '../../../lib/theme';
+import { useContrast, useTheme } from '../../../lib/theme';
 import { DeviceNode } from '../../topology/nodes/DeviceNode';
 import { ChildMapNode } from '../../topology/nodes/ChildMapNode';
 import { MapImageNode } from '../../topology/nodes/MapImageNode';
@@ -19,7 +18,8 @@ import { UtilEdge } from '../../topology/edges/UtilEdge';
 import { MapLinkEdge } from '../../topology/edges/MapLinkEdge';
 import { ChildLinkEdge } from '../../topology/edges/ChildLinkEdge';
 import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/lib/edgeData';
-import { useWallDevices, useWallLinks, useWallMap } from '../api/wall';
+import { useWallDevices, useWallFit, useWallLinks, useWallMap } from '../api/wall';
+import { fitPadding, useFitMap } from '../../topology/lib/fitMap';
 import { MapBackgroundLayer } from '../../topology/components/MapBackgroundLayer';
 import { wallToken } from '../../../lib/wall';
 import type { DeviceStatus } from '../../../types';
@@ -37,7 +37,11 @@ export function WallCanvas() {
     const { data: mapDetail } = useWallMap();
     const { data: devices } = useWallDevices();
     const { data: links } = useWallLinks();
-    const { fitView } = useReactFlow();
+    // Framed with the same Fit to view settings as the Map page (Settings > Engine > Maps).
+    const { data: wallFit } = useWallFit();
+    const fitMap = useFitMap(wallFit);
+    const fitPad = fitPadding(wallFit, useContrast() === 'high');
+    const fitMaxZoom = (wallFit?.max_zoom ?? 200) / 100;
     const theme = useTheme();
 
     const posById = useMemo<Record<number, { x: number; y: number }>>(() => {
@@ -164,9 +168,11 @@ export function WallCanvas() {
     const ready = nodes.length > 0;
     useEffect(() => {
         if (!ready) return;
-        const t = setTimeout(() => fitView({ padding: 0.2, duration: 600 }), 160);
+        const t = setTimeout(() => fitMap({ duration: 600 }), 160);
         return () => clearTimeout(t);
-    }, [ready, fitView]);
+        // Once, when the map first loads - not again when the settings arrive on a later poll.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [ready]);
 
     return (
         <ReactFlow
@@ -180,7 +186,8 @@ export function WallCanvas() {
             nodesConnectable={false}
             elementsSelectable={false}
             fitView
-            fitViewOptions={{ padding: 0.2 }}
+            fitViewOptions={{ padding: fitPad, maxZoom: fitMaxZoom }}
+            maxZoom={Math.max(2, fitMaxZoom)}
             minZoom={0.1}
             colorMode={theme === 'light' ? 'light' : 'dark'}
         >

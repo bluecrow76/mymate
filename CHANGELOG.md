@@ -14,6 +14,15 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Fit to view can be tuned for everyone in Settings > Engine > Maps: the padding around a map
+  (and a tighter one for high contrast), and the closest it zooms in. Maps can also sit at the top,
+  just under the toolbar, instead of centred, which removes the empty band above wide maps. The gap
+  above them can match the sides or be set in % or pixels. It applies to the Fit to view button, a
+  map's first open, Tidy, wallboards and geographic mode. The defaults are today's (30%, 8% for high
+  contrast, centred, 200%), and `MYMATE_MAP_FIT_PADDING`, `MYMATE_MAP_FIT_PADDING_HIGH_CONTRAST`,
+  `MYMATE_MAP_FIT_ALIGN`, `MYMATE_MAP_FIT_TOP_GAP` and `MYMATE_MAP_FIT_MAX_ZOOM` set them from
+  the environment. Wallboards and geographic mode move from their fixed 20% padding to the shared
+  setting.
 - Map notes can link to more places. `tel:` numbers work everywhere, including the public
   wallboard. Notes can also open `vnc://`, `sftp://` and `scp://` sessions (alongside the
   existing `ssh://`), AnyDesk (`anydesk:`), TeamViewer (`teamviewer10:`, `tvcontrol1:`) and
