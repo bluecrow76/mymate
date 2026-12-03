@@ -19,7 +19,7 @@ import { AlignBottom, AlignCenterHorizontal, AlignCenterVertical, AlignLeft, Ali
 import { DeviceDialog, cloneDefaults, type DeviceDialogDefaults } from '../../devices/components/DeviceDialog';
 import { useContrast, useTheme } from '../../../lib/theme';
 import { useMapConfig } from '../../geo/api/geo';
-import { fitMaxZoom as fitMaxZoomOf, fitPadding, useFitMap } from '../lib/fitMap';
+import { fitMaxZoom as fitMaxZoomOf, fitPadding, fitWhenReady, useFitMap } from '../lib/fitMap';
 import { DeviceNode } from '../nodes/DeviceNode';
 import { MapPortalNode } from '../nodes/MapPortalNode';
 import { ChildMapNode } from '../nodes/ChildMapNode';
@@ -805,15 +805,24 @@ export function MapCanvas() {
     // fitted the *previous* map\'s nodes and then skipped the real update. The ref fits each
     // map exactly once (no churn on live util ticks) and refits when you switch back later.
     const fittedMapRef = useRef<number | null>(null);
+    // Latest values for the retry loop below, so live updates (new `mapDevices` arrays, a refetched
+    // config) don't restart it - restarting on every tick could keep it from ever landing.
+    const fitMapRef = useRef(fitMap);
+    fitMapRef.current = fitMap;
+    const firstDeviceId = mapDevices.length > 0 ? String(mapDevices[0].id) : null;
     useEffect(() => {
         // Wait for the fit settings (or their failure), so a top-aligned map isn't framed centred first.
-        if (activeMapId === null || mapDevices.length === 0 || mapConfigPending) return;
+        if (activeMapId === null || firstDeviceId === null || mapConfigPending) return;
         if (fittedMapRef.current === activeMapId) return;
-        fittedMapRef.current = activeMapId;
-        // Delay lets setNodes flush to React Flow\'s store (incl. node measurement) before framing.
-        const t = setTimeout(() => fitMap({ duration: 600 }), 140);
-        return () => clearTimeout(t);
-    }, [activeMapId, mapDevices, fitMap, mapConfigPending]);
+        const mapId = activeMapId;
+        // Retry until this map's cards are on the canvas and measured (one of its devices being
+        // there means the previous map's nodes are gone), and only then count the map as fitted.
+        return fitWhenReady(
+            () => fitMapRef.current({ duration: 600, requireNode: firstDeviceId }),
+            () => { fittedMapRef.current = mapId; },
+            140,
+        );
+    }, [activeMapId, firstDeviceId, mapConfigPending]);
 
     // Apply a computed {id -> position} map to the canvas + persist each per-map, then frame.
     // `fit: false` keeps the viewport where it is (aligning a few cards shouldn't re-frame the map).
@@ -824,7 +833,7 @@ export function MapCanvas() {
             // One request for the whole layout (not one per device), so a big Tidy can't half-land.
             const devices = Object.entries(pos).map(([id, p]) => ({ id: Number(id), x: p.x, y: p.y }));
             if (devices.length) savePositions.mutate({ mapId: activeMapId, devices });
-            if (opts.fit !== false) setTimeout(() => fitMap({ duration: 600 }), 60);
+            if (opts.fit !== false) fitWhenReady(() => fitMap({ duration: 600 }));
         },
         [activeMapId, setNodes, savePositions, fitMap],
     );

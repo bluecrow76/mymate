@@ -19,7 +19,7 @@ import { MapLinkEdge } from '../../topology/edges/MapLinkEdge';
 import { ChildLinkEdge } from '../../topology/edges/ChildLinkEdge';
 import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/lib/edgeData';
 import { useWallDevices, useWallFit, useWallLinks, useWallMap } from '../api/wall';
-import { fitMaxZoom as fitMaxZoomOf, fitPadding, useFitMap } from '../../topology/lib/fitMap';
+import { fitMaxZoom as fitMaxZoomOf, fitPadding, fitWhenReady, useFitMap } from '../../topology/lib/fitMap';
 import { MapBackgroundLayer } from '../../topology/components/MapBackgroundLayer';
 import { wallToken } from '../../../lib/wall';
 import type { DeviceStatus } from '../../../types';
@@ -168,8 +168,8 @@ export function WallCanvas() {
     const ready = nodes.length > 0;
     useEffect(() => {
         if (!ready) return;
-        const t = setTimeout(() => fitMap({ duration: 600 }), 160);
-        return () => clearTimeout(t);
+        // Retried until the cards are measured (a plain timeout could fire too early and miss).
+        return fitWhenReady(() => fitMap({ duration: 600 }), undefined, 160);
         // Once, when the map first loads - not again when the settings arrive on a later poll.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [ready]);
