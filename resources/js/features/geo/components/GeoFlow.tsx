@@ -8,7 +8,7 @@ import { DeviceNode } from '../../topology/nodes/DeviceNode';
 import { UtilEdge } from '../../topology/edges/UtilEdge';
 import { OspfCostControl } from '../../topology/components/OspfCostControl';
 import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/lib/edgeData';
-import { useFitMap, type MapFit } from '../../topology/lib/fitMap';
+import { fitWhenReady, useFitMap, type MapFit } from '../../topology/lib/fitMap';
 import { GeoStackNode } from './GeoStackNode';
 import { GeoTileLayer } from './GeoTileLayer';
 import { LayerToggle, loadLayerPrefs, persistLayerPrefs, type LayerPrefs } from './geoLayers';
@@ -80,6 +80,8 @@ export function GeoFlow({
     // Its own padding and alignment settings, and its own 4x ceiling: the basemap is drawn at a base
     // zoom (lib/mercator) that 4x on top of keeps around street level.
     const fitMap = useFitMap(fit, { maxZoom: 4 });
+    const fitMapRef = useRef(fitMap);
+    fitMapRef.current = fitMap;
     const wrapRef = useRef<HTMLDivElement>(null);
     const [showUnplaced, setShowUnplaced] = useState(false);
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -230,9 +232,12 @@ export function GeoFlow({
     const fitted = useRef<number | string | null>(null);
     useEffect(() => {
         if (fitKey == null || nodes.length === 0 || fitted.current === fitKey) return;
-        fitted.current = fitKey;
-        setTimeout(() => fitMap({ duration: 300 }), 60);
-    }, [nodes, fitKey, fitMap]);
+        const key = fitKey;
+        // Retried until the cards are measured; the map only counts as fitted once it lands.
+        return fitWhenReady(() => fitMapRef.current({ duration: 300 }), () => { fitted.current = key; });
+        // Not on every `nodes` change: live updates would keep restarting the retry.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [nodes.length > 0, fitKey]);
 
     return (
         <div ref={wrapRef} className="relative h-full">

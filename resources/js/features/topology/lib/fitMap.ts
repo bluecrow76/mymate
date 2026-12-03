@@ -85,6 +85,11 @@ export function fitViewport(
 /**
  * Fit to view with the app's settings. Use inside a ReactFlowProvider. `maxZoom` overrides the
  * setting where a canvas has its own reason for a different ceiling (geographic mode).
+ *
+ * Unlike React Flow's own fitView, which queues itself until the nodes are measured, this sets the
+ * viewport directly - so it checks the canvas is ready first and returns whether it fitted. A call
+ * too early (no size yet, no nodes, nodes not measured, or `requireNode` not on the canvas yet)
+ * does nothing and returns false; {@link fitWhenReady} retries it.
  */
 export function useFitMap(fit: MapFit | undefined, opts: { maxZoom?: number } = {}) {
     const rf = useReactFlow();
@@ -93,13 +98,37 @@ export function useFitMap(fit: MapFit | undefined, opts: { maxZoom?: number } = 
     const { maxZoom } = opts;
 
     return useCallback(
-        (o: { duration?: number } = {}) => {
-            const { width, height, minZoom } = store.getState();
+        (o: { duration?: number; requireNode?: string } = {}): boolean => {
+            const { width, height, minZoom, nodeLookup } = store.getState();
+            if (!width || !height) return false;
+            if (o.requireNode !== undefined && !nodeLookup.has(o.requireNode)) return false;
             const nodes = rf.getNodes().filter((n) => !n.hidden);
-            if (nodes.length === 0 || !width || !height) return;
+            if (nodes.length === 0) return false;
+            const measured = nodes.every((n) => {
+                const m = nodeLookup.get(n.id)?.measured;
+                return !!m?.width && !!m?.height;
+            });
+            if (!measured) return false;
             const vp = fitViewport(rf.getNodesBounds(nodes), width, height, fit, highContrast, minZoom, maxZoom);
             void rf.setViewport(vp, { duration: o.duration });
+            return true;
         },
         [rf, store, fit, highContrast, maxZoom],
     );
+}
+
+/**
+ * Try `attempt` (a fit) after `delay` ms, then every 100 ms until it succeeds or about 4 s pass,
+ * calling `onDone` once it does. Returns a cancel function for an effect's cleanup.
+ */
+export function fitWhenReady(attempt: () => boolean, onDone: () => void = () => {}, delay = 60): () => void {
+    let tries = 0;
+    let timer = window.setTimeout(function tick() {
+        if (attempt()) {
+            onDone();
+            return;
+        }
+        if (++tries < 40) timer = window.setTimeout(tick, 100);
+    }, delay);
+    return () => window.clearTimeout(timer);
 }
