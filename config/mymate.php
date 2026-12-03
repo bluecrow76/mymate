@@ -277,17 +277,21 @@ return [
         // returns to the default.
         'portals_toggle' => ! (($v = env('MYMATE_MAP_PORTALS_TOGGLE', true)) === false
             || in_array(strtolower(trim((string) $v)), ['false', '0', 'no', 'off'], true)),
-        // How Fit to view frames a map (the button, a map's first open, Tidy, wallboards and
-        // geographic mode). Defaults only: admins override them in Settings > Engine > Maps
-        // (App\Support\MapFitSettings). Padding is the % of space left around the map's contents.
+        // How Fit to view frames a map on the Map page (the button, a map's first open, Tidy).
+        // Defaults only: admins override them in Settings > Engine > Maps, which also holds the
+        // Wallboards and Geographic mode tabs (App\Support\MapFitSettings). Padding is the % of
+        // space left around the map's contents.
         'fit' => [
             'padding' => env('MYMATE_MAP_FIT_PADDING', 30),
             'padding_high_contrast' => env('MYMATE_MAP_FIT_PADDING_HIGH_CONTRAST', 8),
-            // centre: spare space split above and below. top: the map sits just under the toolbar.
-            'align' => env('MYMATE_MAP_FIT_ALIGN', 'centre'),
-            // The gap above the map when aligned to the top: "sides" (the same as the side gap),
-            // a share of the canvas height ("5%"), or pixels ("24px").
-            'top_gap' => env('MYMATE_MAP_FIT_TOP_GAP', 'sides'),
+            // top, centre or bottom; spare height goes to the other side.
+            'vertical_align' => env('MYMATE_MAP_FIT_VERTICAL_ALIGN', 'centre'),
+            // left, centre or right; spare width goes to the other side.
+            'horizontal_align' => env('MYMATE_MAP_FIT_HORIZONTAL_ALIGN', 'centre'),
+            // The gap on the aligned side: "padding" (the gap Fit to view leaves on the tight
+            // side), a share of the canvas ("5%"), or pixels ("24px").
+            'vertical_gap' => env('MYMATE_MAP_FIT_VERTICAL_GAP', 'padding'),
+            'horizontal_gap' => env('MYMATE_MAP_FIT_HORIZONTAL_GAP', 'padding'),
             // The closest Fit to view zooms in, in % (a map of two devices stops here).
             'max_zoom' => env('MYMATE_MAP_FIT_MAX_ZOOM', 200),
         ],

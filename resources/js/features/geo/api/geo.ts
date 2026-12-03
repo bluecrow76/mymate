@@ -13,8 +13,9 @@ export interface MapConfig {
     geo_pulse_ms?: number;
     /** The closest the Geo page zooms by itself (search, cluster clicks, coordinates), 10-19. */
     geo_auto_zoom_max?: number;
-    /** How Fit to view frames a map (Settings > Engine > Maps). The public wallboard's map-config leaves it out. */
+    /** How Fit to view frames a map on the Map page, and in geographic mode (Settings > Engine > Maps). The public wallboard's map-config leaves them out. */
     fit?: MapFit;
+    fit_geo?: MapFit;
 }
 
 /** Tile URL + attribution for the geo overlay (from server config). */

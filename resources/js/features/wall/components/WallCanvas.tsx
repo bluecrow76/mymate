@@ -19,7 +19,7 @@ import { MapLinkEdge } from '../../topology/edges/MapLinkEdge';
 import { ChildLinkEdge } from '../../topology/edges/ChildLinkEdge';
 import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/lib/edgeData';
 import { useWallDevices, useWallFit, useWallLinks, useWallMap } from '../api/wall';
-import { fitPadding, useFitMap } from '../../topology/lib/fitMap';
+import { fitMaxZoom as fitMaxZoomOf, fitPadding, useFitMap } from '../../topology/lib/fitMap';
 import { MapBackgroundLayer } from '../../topology/components/MapBackgroundLayer';
 import { wallToken } from '../../../lib/wall';
 import type { DeviceStatus } from '../../../types';
@@ -37,11 +37,11 @@ export function WallCanvas() {
     const { data: mapDetail } = useWallMap();
     const { data: devices } = useWallDevices();
     const { data: links } = useWallLinks();
-    // Framed with the same Fit to view settings as the Map page (Settings > Engine > Maps).
+    // Framed with the Wallboards Fit to view settings (Settings > Engine > Maps).
     const { data: wallFit } = useWallFit();
     const fitMap = useFitMap(wallFit);
     const fitPad = fitPadding(wallFit, useContrast() === 'high');
-    const fitMaxZoom = (wallFit?.max_zoom ?? 200) / 100;
+    const fitMaxZoom = fitMaxZoomOf(wallFit);
     const theme = useTheme();
 
     const posById = useMemo<Record<number, { x: number; y: number }>>(() => {

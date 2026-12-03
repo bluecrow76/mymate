@@ -33,15 +33,15 @@ export const wallKeys = {
 /** What a share shows (GitHub #37): the logical diagram, the geo map, or both with a switcher. */
 export type WallView = 'logical' | 'geo' | 'both';
 
-type WallMapResponse = { map: MapDetail; view: WallView; fit?: MapFit };
+type WallMapResponse = { map: MapDetail; view: WallView; fit?: MapFit; fitGeo?: MapFit };
 
 // One poll feeds both hooks below (same key), each picking its half with `select`.
 function useWallMapQuery<T>(select: (r: WallMapResponse) => T) {
     return useQuery({
         queryKey: wallKeys.map,
         queryFn: async (): Promise<WallMapResponse> => {
-            const { data } = await wallClient.get<{ data: MapDetail; share?: { view?: WallView; fit?: MapFit } }>(`${base()}/map`);
-            return { map: data.data, view: data.share?.view ?? 'logical', fit: data.share?.fit };
+            const { data } = await wallClient.get<{ data: MapDetail; share?: { view?: WallView; fit?: MapFit; fit_geo?: MapFit } }>(`${base()}/map`);
+            return { map: data.data, view: data.share?.view ?? 'logical', fit: data.share?.fit, fitGeo: data.share?.fit_geo };
         },
         refetchInterval: POLL_MS,
         select,
@@ -51,6 +51,7 @@ function useWallMapQuery<T>(select: (r: WallMapResponse) => T) {
 const pickMap = (r: WallMapResponse) => r.map;
 const pickView = (r: WallMapResponse) => r.view;
 const pickFit = (r: WallMapResponse) => r.fit;
+const pickFitGeo = (r: WallMapResponse) => r.fitGeo;
 
 export function useWallMap() {
     return useWallMapQuery(pickMap);
@@ -60,9 +61,14 @@ export function useWallView() {
     return useWallMapQuery(pickView);
 }
 
-/** How the wallboard frames the map: the same Fit to view settings as the Map page. */
+/** How the wallboard frames its logical view: the Wallboards Fit to view settings. */
 export function useWallFit() {
     return useWallMapQuery(pickFit);
+}
+
+/** How it frames its geographic view: the Geographic mode settings, as on the Map page. */
+export function useWallFitGeo() {
+    return useWallMapQuery(pickFitGeo);
 }
 
 /** Basemap tiles for a geo share. The server 404s it for a logical-only link, so only ask when geo. */

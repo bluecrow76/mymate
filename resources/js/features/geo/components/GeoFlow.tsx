@@ -49,7 +49,7 @@ type Props = {
     tileUrl: string | null;
     attribution?: string;
     fitKey: number | string | null; // frames the map once per key (the map id)
-    fit?: MapFit; // padding and alignment for that framing (Settings > Engine > Maps)
+    fit?: MapFit; // the Geographic mode padding and alignment (Settings > Engine > Maps)
     selectedDeviceId?: number | null;
     onDeviceClick?: (id: number) => void;
     onDevicesMoved?: (moves: GeoMove[]) => void; // omit for a read-only view (public wallboard)
@@ -77,7 +77,7 @@ export function GeoFlow({
     onDeviceClick, onDevicesMoved, emptyHint, topLeft, notes, noteHandlers, onConnectDevices, unplaced, onPlaceDevice,
 }: Props) {
     const { screenToFlowPosition } = useReactFlow();
-    // The Map page's padding and alignment, but its own 4x ceiling: the basemap is drawn at a base
+    // Its own padding and alignment settings, and its own 4x ceiling: the basemap is drawn at a base
     // zoom (lib/mercator) that 4x on top of keeps around street level.
     const fitMap = useFitMap(fit, { maxZoom: 4 });
     const wrapRef = useRef<HTMLDivElement>(null);
