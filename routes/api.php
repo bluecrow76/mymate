@@ -41,9 +41,10 @@ use App\Http\Controllers\Api\OutageController;
 use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\ProbeController;
 use App\Http\Controllers\Api\PublicWallController;
+use App\Http\Controllers\Api\RoleController;
 use App\Http\Controllers\Api\RouterosUpgradeController;
-use App\Http\Controllers\Api\SecuritySettingController;
 use App\Http\Controllers\Api\ScopePreviewController;
+use App\Http\Controllers\Api\SecuritySettingController;
 use App\Http\Controllers\Api\SensorController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SiteController;
@@ -172,6 +173,10 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
         Route::post('user-groups', [UserGroupController::class, 'store'])->name('user-groups.store');
         Route::put('user-groups/{userGroup}', [UserGroupController::class, 'update'])->name('user-groups.update');
         Route::delete('user-groups/{userGroup}', [UserGroupController::class, 'destroy'])->name('user-groups.destroy');
+        // Roles: the restricted-operator features (RestrictedPermissions) with their operators and
+        // groups, edited from the role's side. Same grants as the editors above, so admin-only too.
+        Route::get('roles', [RoleController::class, 'index'])->name('roles.index');
+        Route::put('roles/{role}', [RoleController::class, 'update'])->name('roles.update');
     });
 
     // Danger zone: wipe all monitoring data, keep only admin accounts. Admin-only + password-
