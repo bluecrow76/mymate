@@ -10,6 +10,8 @@ import { SensorsSection } from './SensorsSection';
 import { WallEmbedSection } from './WallEmbedSection';
 import { CmrControllerSection } from './CmrControllerSection';
 import { SoundsSection } from './SoundsSection';
+import { RolesSection } from './RolesSection';
+import { RESTRICTED_PERMISSIONS, operatorRoles, roleInfo } from '../lib/roles';
 import { useCredentials, useSaveCredential, useDeleteCredential, type CredentialInput } from '../api/credentials';
 import { useMailSettings, useUpdateMailSettings, useTestMail, type MailSettingsInput } from '../api/mailSettings';
 import { useSsoSettings, useTestSso, useUpdateSsoSettings, type SsoSettingsInput, type SsoTestResult } from '../api/ssoSettings';
@@ -746,11 +748,6 @@ function MapChecklist({ value, onChange }: { value: number[]; onChange: (ids: nu
     );
 }
 
-/** Features a restricted operator can be let into beyond the maps (App\Support\RestrictedPermissions). */
-const RESTRICTED_PERMISSIONS: { key: RestrictedPermission; label: string; hint: string }[] = [
-    { key: 'outages', label: 'Outages', hint: 'the Outages page, for the devices on their maps' },
-];
-
 function PermissionChecklist({ value, onChange, intro }: { value: RestrictedPermission[]; onChange: (keys: RestrictedPermission[]) => void; intro: string }) {
     return (
         <div className="space-y-1 px-1">
@@ -1036,6 +1033,8 @@ function UsersSection() {
     const isAdmin = me?.is_admin ?? false;
     const { data: groups } = useUserGroups(isAdmin);
     const groupName = new Map((groups ?? []).map((g) => [g.id, g.name]));
+    // Every role anyone holds (the server keeps only keys it knows), plus the ones the browser knows.
+    const roleKeys = [...new Set([...RESTRICTED_PERMISSIONS.map((p) => p.key as string), ...(users ?? []).flatMap((x) => x.permissions ?? []), ...(groups ?? []).flatMap((x) => x.permissions)])];
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<number | null>(null);
     const [deleting, setDeleting] = useState<Operator | null>(null);
@@ -1112,6 +1111,20 @@ function UsersSection() {
                                     {groupName.get(id) ?? 'Group'}
                                 </span>
                             ))}
+                            {isAdmin &&
+                                operatorRoles(u, groups ?? [], roleKeys).map((r) => (
+                                    <span
+                                        key={r.key}
+                                        title={
+                                            r.active
+                                                ? `Role, ${[r.direct ? 'given directly' : '', ...r.via.map((v) => `via ${v}`)].filter(Boolean).join(', ')}`
+                                                : 'Role - not restricted, so it has no effect yet'
+                                        }
+                                        className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] ring-1 sm:inline ${r.active ? 'bg-violet-500/10 text-violet-300/90 ring-violet-400/20' : 'bg-white/[0.02] text-white/35 ring-white/10'}`}
+                                    >
+                                        {roleInfo(r.key).label}
+                                    </span>
+                                ))}
                             {isAdmin && (
                                 <>
                                     <button
@@ -1309,6 +1322,15 @@ function GroupsSection() {
                                 {g.name}
                                 {g.description && <span className="text-white/35"> - {g.description}</span>}
                             </span>
+                            {g.permissions.map((key) => (
+                                <span
+                                    key={key}
+                                    title={g.restricted ? 'Role, for every member' : 'Role - the group isn\'t restricted, so it has no effect'}
+                                    className={`hidden shrink-0 rounded-full px-2 py-0.5 text-[10px] ring-1 sm:inline ${g.restricted ? 'bg-violet-500/10 text-violet-300/90 ring-violet-400/20' : 'bg-white/[0.02] text-white/35 ring-white/10'}`}
+                                >
+                                    {roleInfo(key).label}
+                                </span>
+                            ))}
                             <span className="shrink-0 text-[11px] text-white/40">
                                 {g.restricted ? `${g.map_ids.length} map${g.map_ids.length === 1 ? '' : 's'}` : 'All maps'}, {g.user_ids.length} member
                                 {g.user_ids.length === 1 ? '' : 's'}
@@ -2521,6 +2543,7 @@ const TABS: Tab[] = [
             <div className="space-y-6">
                 <UsersSection />
                 {isAdmin && <GroupsSection />}
+                {isAdmin && <RolesSection />}
             </div>
         ),
     },

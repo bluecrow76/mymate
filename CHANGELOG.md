@@ -13,6 +13,15 @@ of commit subjects.
 
 ## [Unreleased]
 
+### Added
+- Settings > Operators has a Roles section: each feature a restricted operator can be let into
+  beyond their maps (Outages so far) with the groups and operators that have it, and how many
+  restricted operators that reaches. Its edit dialog adds and removes groups and operators in one
+  place instead of opening each one, shows who ends up with the role and how (directly or through
+  which group), and flags an operator who isn't restricted, where the role does nothing yet.
+  Operator and group rows show their roles too. It sets the same grants as the operator and group
+  editors, so a role added later shows up by itself.
+
 ## [2.3.0] - 2026-12-10
 
 ### Added
