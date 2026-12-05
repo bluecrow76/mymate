@@ -126,11 +126,12 @@ of commit subjects.
   sideways instead of running off the screen, so the sound, wallboard and sign-out buttons and
   your name can always be reached.
 - The Geo page gets a set of everyday tools: search for a device, an address or coordinates
-  (bottom-left, or press /); a device menu on right-click or long press (open its page, show it on
-  a map, copy its management address, view it on external maps, and for admins move its pin, the
-  way to move one on a touch screen, where pins no longer drag); a cluster menu listing the
-  devices in a cluster; a Filter by device status and type; the Map page's zoom pill with Fit to
-  view; and a Place devices panel that collapses and can be searched.
+  (bottom-left, or press /); a device menu on right-click or long press (open its page, show it on a
+  map, copy its management address, view it on external maps, and for admins move its pin, the way
+  to move one on a touch screen, where pins no longer drag); a cluster menu listing the devices in a
+  cluster; a Filter by device status and type, with Down only and Routers only shortcuts that
+  combine; the Map page's zoom pill with Fit to view; and a Place devices panel that collapses and
+  can be searched.
 - The Geo map updates live: a device going down or recovering changes its pin and cluster at once,
   with a short pulse (`MYMATE_GEOMAP_ALERT_PULSE_MS`, `0` turns pulses off). The whole device list
   is re-read only as a backup, every 3 minutes by default (Settings > Geo map, or
