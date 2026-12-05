@@ -23,6 +23,13 @@ of commit subjects.
   the device's ARP cache. It shows when the tables were last read and, when part of a read fails
   (eg a RouterOS user without permission for the bridge host table), which part and why. Restricted
   operators don't get the tab.
+- `php artisan mymate:neighbors:report` lists every device whose neighbours are read (SNMP or the
+  RouterOS API, by this server or an agent) with its ping and polling state, when it was last read
+  cleanly, its neighbour, MAC table and ARP counts, any error, and a state (`ok`, `stale`,
+  `failing`, `down`, `never`), then a summary with the errors grouped. `--state` and `--method`
+  filter it, `--json` prints JSON, and `--fail-on=failing` exits 1 for monitoring. `--device`
+  shows one device in full; add `--read-now` to read it on the spot and see each table's result,
+  and `--save` to record that read as the loop would.
 
 ## [2.3.0] - 2026-12-10
 
