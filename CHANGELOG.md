@@ -23,7 +23,7 @@ of commit subjects.
   `light` or `dark`; default `auto`) sets the default, and an admin can change it for everyone in
   Settings › Geo map. Each browser can pick its own from a new Map settings (gear) button on the
   Geo page and in geographic mode, with Reset to go back. Public wallboards always use
-  the default.
+  the default. On the Geo page the Pulse switch moves into the same panel, out of the toolbar.
 - Map notes can link to more places. `tel:` numbers work everywhere, including the public
   wallboard. Notes can also open `vnc://`, `sftp://` and `scp://` sessions (alongside the
   existing `ssh://`), AnyDesk (`anydesk:`), TeamViewer (`teamviewer10:`, `tvcontrol1:`) and
