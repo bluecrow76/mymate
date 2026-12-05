@@ -135,6 +135,19 @@ class NeighborsReportCommandTest extends TestCase
         $this->assertSame(['b'], collect($this->report('--state=NEVER, stale')['devices'])->pluck('name')->all());
     }
 
+    public function test_the_json_summary_is_an_object_even_when_nothing_matches(): void
+    {
+        $this->device(['neighbors_read_at' => now()]);
+
+        Artisan::call('mymate:neighbors:report', ['--json' => true, '--state' => 'failing']);
+        $out = json_decode(Artisan::output());
+
+        $this->assertInstanceOf(\stdClass::class, $out->summary);
+        $this->assertSame([], get_object_vars($out->summary));
+        $this->assertSame([], $out->devices);
+        $this->assertSame([], $out->errors);
+    }
+
     public function test_fail_on_sets_the_exit_code_for_monitoring(): void
     {
         $this->device(['neighbors_read_at' => now()]);

@@ -178,7 +178,8 @@ class NeighborsReportCommand extends Command
         $this->line((string) json_encode([
             'generated_at' => now()->toIso8601String(),
             'stale_after_minutes' => $staleAfter,
-            'summary' => $this->stateCounts($rows),
+            // An object even when empty: an empty PHP array would encode as [].
+            'summary' => (object) $this->stateCounts($rows),
             'errors' => $this->errorGroups($rows)->map(fn (int $n, string $e) => ['error' => $e, 'devices' => $n])->values()->all(),
             'devices' => $rows->map(fn (array $r) => collect($r)->except('last_read')->all())->all(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
