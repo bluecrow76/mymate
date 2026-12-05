@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
 import { ArrowCounterClockwise, Check, CheckCircle, LinkSimple, Prohibit } from '@phosphor-icons/react';
 import { useAcceptAllLinkSuggestions, useLinkSuggestionAction, useLinkSuggestions } from '../api/linkSuggestions';
 import { useIsAdmin } from '../../auth/api/auth';
 import { relativeTime } from '../../../lib/relativeTime';
 import { pushToast } from '../../../lib/toast';
+import { navigateTo } from '../../../lib/shellStore';
+import { devicePath } from '../../device-page/lib/location';
 import type { LinkSuggestion, LinkSuggestionEnd } from '../../../types';
 
 const protocolLabel: Record<LinkSuggestion['protocol'], string> = { lldp: 'LLDP', cdp: 'CDP', mndp: 'MNDP', fdb: 'MAC table' };
@@ -12,13 +14,43 @@ function errorDetail(e: unknown): string | undefined {
     return (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
 }
 
+/**
+ * A plain left click stays in the app. Anything else (Ctrl / Cmd / Shift / Alt, middle click)
+ * is left to the browser, which opens the real href in a new tab or window.
+ */
+function followInApp(e: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    navigateTo(href);
+}
+
 function End({ end }: { end: LinkSuggestionEnd }) {
+    const deviceHref = devicePath(end.device_id);
+    const portHref = end.interface_id ? devicePath(end.device_id, end.interface_id) : null;
     return (
         <span className="min-w-0 truncate">
-            <span className="text-white/85">{end.device_name}</span>
-            <span className={`ml-1.5 font-mono text-xs ${end.interface_name ? 'text-white/50' : 'text-white/25 italic'}`}>
-                {end.interface_name ?? 'port unknown'}
-            </span>
+            <a
+                href={deviceHref}
+                onClick={(e) => followInApp(e, deviceHref)}
+                title="Open the device page (Ctrl-click for a new tab)"
+                className="text-white/85 transition-colors duration-300 ease-fluid hover:text-white hover:underline"
+            >
+                {end.device_name}
+            </a>
+            {portHref ? (
+                <a
+                    href={portHref}
+                    onClick={(e) => followInApp(e, portHref)}
+                    title="Open the port page (Ctrl-click for a new tab)"
+                    className="ml-1.5 font-mono text-xs text-white/50 transition-colors duration-300 ease-fluid hover:text-white/85 hover:underline"
+                >
+                    {end.interface_name ?? 'port'}
+                </a>
+            ) : (
+                <span className={`ml-1.5 font-mono text-xs ${end.interface_name ? 'text-white/50' : 'text-white/25 italic'}`}>
+                    {end.interface_name ?? 'port unknown'}
+                </span>
+            )}
         </span>
     );
 }

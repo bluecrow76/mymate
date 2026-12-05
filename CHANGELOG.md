@@ -13,6 +13,10 @@ of commit subjects.
 
 ## [Unreleased]
 
+### Added
+- Discovery: device and port names in the suggested links open the device (or port) page.
+  Ctrl-click (Cmd-click on a Mac) or middle-click opens it in a new tab.
+
 ## [2.3.0] - 2026-12-10
 
 ### Added
