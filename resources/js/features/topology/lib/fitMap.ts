@@ -5,7 +5,7 @@ import { useContrast } from '../../../lib/theme';
 export type GapUnit = 'padding' | 'pct' | 'px';
 
 /**
- * How Fit to view frames a map (Settings > Engine > Maps), as the server sends it for one surface
+ * How Fit to view frames a map (Settings > Map), as the server sends it for one surface
  * (/api/map-config, or a wallboard's share). Padding is the % of space left around the contents.
  * The alignments slide the contents to one side at the same zoom, leaving the gap on that side;
  * `padding` as a gap unit means the gap Fit to view leaves on the tight side.

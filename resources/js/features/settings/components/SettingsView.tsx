@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowsClockwise, ArrowRight, Broadcast, ChartLine, Check, CloudArrowDown, Copy, DotsNine, Envelope, Eye, EyeSlash, Fingerprint, FloppyDisk, Gauge, GearSix, GlobeHemisphereWest, IdentificationBadge, Info, Key, LockKey, Palette, PaperPlaneTilt, Plus, PencilSimple, PlugsConnected, ShieldCheck, SpeakerHigh, Terminal, Trash, UsersFour, UsersThree, X } from '@phosphor-icons/react';
+import { ArrowsClockwise, ArrowRight, Broadcast, ChartLine, Check, CloudArrowDown, Copy, DotsNine, Envelope, Eye, EyeSlash, Fingerprint, FloppyDisk, Gauge, GearSix, GlobeHemisphereWest, IdentificationBadge, Info, Key, LockKey, MapTrifold, Palette, PaperPlaneTilt, Plus, PencilSimple, PlugsConnected, ShieldCheck, SpeakerHigh, Terminal, Trash, UsersFour, UsersThree, X } from '@phosphor-icons/react';
 import { Toggle } from '../../../components/Toggle';
 import { usePasskeys, useRegisterPasskey, useDeletePasskey, useGenerateRecoveryCodes, useSecuritySettings, useUpdateSecuritySettings, type Passkey } from '../../auth/api/passkeys';
 import { passkeysSupported } from '../../auth/lib/passkey';
@@ -2503,7 +2503,7 @@ interface Tab {
 const TABS: Tab[] = [
     { id: 'account', label: 'Account', icon: LockKey, render: () => <TwoCol><AccountSection /><PasskeysSection /><ApiKeysSection /></TwoCol> },
     { id: 'security', label: 'Security', icon: ShieldCheck, adminOnly: true, render: () => <TwoCol><SecuritySection /><SsoSection /><WallEmbedSection /></TwoCol> },
-    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <TwoCol><EngineSettings /><MapFitSection /></TwoCol> },
+    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <EngineSettings /> },
     { id: 'mail', label: 'Mail', icon: Envelope, adminOnly: true, render: () => <MailServerSection /> },
     { id: 'backups', label: 'Backups', icon: FloppyDisk, adminOnly: true, render: () => <BackupEngineSection /> },
     { id: 'cmr', label: 'CMR', icon: PlugsConnected, adminOnly: true, render: () => <CmrControllerSection /> },
@@ -2511,6 +2511,7 @@ const TABS: Tab[] = [
     { id: 'sensors', label: 'Sensors', icon: Gauge, adminOnly: true, render: () => <SensorsSection /> },
     { id: 'graphs', label: 'Graphs', icon: ChartLine, adminOnly: true, render: () => <GraphDefaultsSection /> },
     { id: 'geomap', label: 'Geo map', icon: GlobeHemisphereWest, adminOnly: true, render: () => <EngineSettings section="geomap" /> },
+    { id: 'map', label: 'Map', icon: MapTrifold, adminOnly: true, render: () => <TwoCol><MapFitSection /></TwoCol> },
     // Per-browser look-and-feel - every operator gets it, read-only included.
     { id: 'sounds', label: 'Sounds', icon: SpeakerHigh, render: () => <SoundsSection /> },
     { id: 'theme', label: 'Theme', icon: Palette, render: () => <TwoCol><MapGridSection /></TwoCol> },

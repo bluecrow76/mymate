@@ -38,7 +38,7 @@ class GeoController extends Controller
             'geo_pulse_ms' => self::pulseMs(),
             // The closest the Geo page zooms by itself (search, cluster clicks, coordinates).
             'geo_auto_zoom_max' => max(10, min(19, (int) config('mymate.geomap.auto_zoom_max', 16))),
-            // How Fit to view frames a map (Settings > Engine > Maps): the Map page's set, and the
+            // How Fit to view frames a map (Settings > Map): the Map page's set, and the
             // one geographic mode uses (each with "Same as Map page" already resolved).
             'fit' => $fit->resolved('map'),
             'fit_geo' => $fit->resolved('geo'),

@@ -224,7 +224,7 @@ export function MapCanvas() {
     const showGrid = useMapGrid();
     const gridSize = useMapGridSize();
     const gridColor = useMapGridColor(theme === 'light' ? 'light' : 'dark');
-    // How Fit to view frames the map (Settings > Engine > Maps): padding (tighter in high contrast,
+    // How Fit to view frames the map (Settings > Map): padding (tighter in high contrast,
     // so nodes and their text land as large as the screen allows), centred or at the top, and the
     // closest it zooms in. Until the server's values arrive, today's defaults.
     const { data: mapConfig, isPending: mapConfigPending } = useMapConfig();

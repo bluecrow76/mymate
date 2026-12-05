@@ -17,7 +17,7 @@ export interface MapFitSettings {
 
 const KEY = ['settings', 'map-fit'] as const;
 
-/** How Fit to view frames a map (Settings > Engine > Maps). */
+/** How Fit to view frames a map (Settings > Map). */
 export function useMapFitSettings() {
     return useQuery({
         queryKey: KEY,

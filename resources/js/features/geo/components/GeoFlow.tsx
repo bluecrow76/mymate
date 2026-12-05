@@ -49,7 +49,7 @@ type Props = {
     tileUrl: string | null;
     attribution?: string;
     fitKey: number | string | null; // frames the map once per key (the map id)
-    fit?: MapFit; // the Geographic mode padding and alignment (Settings > Engine > Maps)
+    fit?: MapFit; // the Geographic mode padding and alignment (Settings > Map)
     selectedDeviceId?: number | null;
     onDeviceClick?: (id: number) => void;
     onDevicesMoved?: (moves: GeoMove[]) => void; // omit for a read-only view (public wallboard)

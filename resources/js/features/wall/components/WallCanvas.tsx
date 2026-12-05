@@ -37,7 +37,7 @@ export function WallCanvas() {
     const { data: mapDetail } = useWallMap();
     const { data: devices } = useWallDevices();
     const { data: links } = useWallLinks();
-    // Framed with the Wallboards Fit to view settings (Settings > Engine > Maps).
+    // Framed with the Wallboards Fit to view settings (Settings > Map).
     const { data: wallFit } = useWallFit();
     const fitMap = useFitMap(wallFit);
     const fitPad = fitPadding(wallFit, useContrast() === 'high');

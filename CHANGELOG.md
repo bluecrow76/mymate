@@ -14,7 +14,7 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
-- Fit to view can be tuned for everyone in Settings > Engine > Maps, with tabs for the Map page,
+- Fit to view can be tuned for everyone in Settings > Map, with tabs for the Map page,
   wallboards and geographic mode (geographic wallboards follow geographic mode); the last two
   follow the Map page until switched to their own values. Each sets the padding around a map (and
   a tighter one for high contrast), a vertical alignment (top, centred or bottom) and a horizontal

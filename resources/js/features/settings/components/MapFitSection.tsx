@@ -126,7 +126,7 @@ function GapBox({ dir, d, set, disabled }: { dir: 'vertical' | 'horizontal'; d: 
 }
 
 /**
- * Settings > Engine > Maps: how Fit to view frames a map, in three tabs - the Map page, logical
+ * Settings > Map: how Fit to view frames a map, in three tabs - the Map page, logical
  * wallboards, and geographic mode (on the Map page and on geographic wallboards). The last two
  * follow the Map page until "Same as Map page" is switched off. Reset to defaults only fills the
  * card; nothing changes for anyone until Save.
@@ -192,7 +192,7 @@ export function MapFitSection() {
             <div className="mb-3 flex items-center gap-2">
                 <CornersOut weight="light" className="h-4 w-4 shrink-0 text-white/40" />
                 <div>
-                    <h2 className="text-sm font-bold text-white">Maps</h2>
+                    <h2 className="text-sm font-bold text-white">Fit to view</h2>
                     <p className="text-xs text-white/40">How Fit to view frames a map: the button, a map's first open and Tidy. For everyone; open maps pick up a change on reload, wallboards within seconds.</p>
                 </div>
             </div>

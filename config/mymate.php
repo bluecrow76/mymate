@@ -278,7 +278,7 @@ return [
         'portals_toggle' => ! (($v = env('MYMATE_MAP_PORTALS_TOGGLE', true)) === false
             || in_array(strtolower(trim((string) $v)), ['false', '0', 'no', 'off'], true)),
         // How Fit to view frames a map on the Map page (the button, a map's first open, Tidy).
-        // Defaults only: admins override them in Settings > Engine > Maps, which also holds the
+        // Defaults only: admins override them in Settings > Map, which also holds the
         // Wallboards and Geographic mode tabs (App\Support\MapFitSettings). Padding is the % of
         // space left around the map's contents.
         'fit' => [

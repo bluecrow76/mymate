@@ -56,7 +56,7 @@ class PublicWallController extends Controller
                 ->values()->all();
         }
 
-        // How the wallboard frames the map (Settings > Engine > Maps): `fit` for the logical view,
+        // How the wallboard frames the map (Settings > Map): `fit` for the logical view,
         // `fit_geo` for the geographic one, which frames like geographic mode on the Map page.
         $fit = app(MapFitSettings::class);
 

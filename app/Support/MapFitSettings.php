@@ -5,7 +5,7 @@ namespace App\Support;
 use App\Models\Setting;
 
 /**
- * How Fit to view frames a map, in three sets (Settings > Engine > Maps):
+ * How Fit to view frames a map, in three sets (Settings > Map):
  *
  * - `map`: the Map page (the button, a map's first open, Tidy). Defaults from `mymate.map.fit`.
  * - `wall`: logical wallboards.

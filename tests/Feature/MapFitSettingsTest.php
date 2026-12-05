@@ -10,7 +10,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * How Fit to view frames a map (Settings > Engine > Maps): the Map page, Wallboards and
+ * How Fit to view frames a map (Settings > Map): the Map page, Wallboards and
  * Geographic mode sets, env defaults for the Map page, "Same as Map page", validation, and
  * delivery to the map pages (map-config) and wallboards (their share).
  */

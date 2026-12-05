@@ -10,7 +10,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * How Fit to view frames a map (Settings > Engine > Maps): the Map page, Wallboards and
+ * How Fit to view frames a map (Settings > Map): the Map page, Wallboards and
  * Geographic mode sets, the last two null while "Same as Map page". `show` is readable by any
  * operator and carries `defaults` for the card's Reset to defaults; `update` is admin-only via
  * RestrictWritesToAdmins. Maps get their resolved set through /api/map-config, wallboards through
