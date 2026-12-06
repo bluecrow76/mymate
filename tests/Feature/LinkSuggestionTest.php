@@ -289,6 +289,49 @@ class LinkSuggestionTest extends TestCase
         $this->postJson("/api/link-suggestions/{$two->id}/restore")->assertOk()->assertJsonPath('data.status', 'new');
     }
 
+    public function test_each_end_carries_the_device_management_ip(): void
+    {
+        $this->actingAsUser();
+        $s = $this->suggestion();
+        Device::whereKey($s->a_device_id)->update(['mgmt_ip' => '10.9.8.7']);
+
+        $this->getJson('/api/link-suggestions')->assertOk()
+            ->assertJsonPath('data.0.a.device_ip', '10.9.8.7')
+            ->assertJsonPath('data.0.b.device_ip', Device::find($s->b_device_id)->mgmt_ip);
+    }
+
+    public function test_accept_all_with_ids_accepts_only_those_still_new(): void
+    {
+        $this->actingAsUser();
+        $one = $this->suggestion();
+        $two = $this->suggestion();
+        $three = $this->suggestion();
+        $ignored = $this->suggestion();
+        $ignored->update(['status' => 'ignored']);
+
+        $this->postJson('/api/link-suggestions/accept-all', ['ids' => [$one->id, $three->id, $ignored->id, 999999]])
+            ->assertOk()->assertJsonPath('data.created', 2);
+
+        $this->assertSame(2, Link::count());
+        $this->assertNull($one->fresh());
+        $this->assertNull($three->fresh());
+        $this->assertSame('new', $two->fresh()->status);
+        $this->assertSame('ignored', $ignored->fresh()->status);
+
+        $this->postJson('/api/link-suggestions/accept-all', ['ids' => []])->assertOk()->assertJsonPath('data.created', 0);
+        $this->assertSame('new', $two->fresh()->status);
+    }
+
+    public function test_accept_all_refuses_ids_that_are_not_a_list_of_integers(): void
+    {
+        $this->actingAsUser();
+        $this->suggestion();
+
+        $this->postJson('/api/link-suggestions/accept-all', ['ids' => 'all'])->assertUnprocessable();
+        $this->postJson('/api/link-suggestions/accept-all', ['ids' => ['x']])->assertUnprocessable();
+        $this->assertSame(0, Link::count());
+    }
+
     public function test_a_suggestion_covered_by_a_link_drawn_since_is_hidden(): void
     {
         $this->actingAsUser();

@@ -16,6 +16,10 @@ of commit subjects.
 ### Added
 - Discovery: device and port names in the suggested links open the device (or port) page.
   Ctrl-click (Cmd-click on a Mac) or middle-click opens it in a new tab.
+- Discovery: a search box on the suggested links filters by device name, port, protocol or a
+  device's management IP; several words must all match. While searching, Accept all becomes
+  "Add N shown" and adds only those (`POST /api/link-suggestions/accept-all` takes optional
+  `ids`). Each suggestion end in the API now includes `device_ip`.
 
 ## [2.3.0] - 2026-12-10
 

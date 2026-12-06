@@ -25,7 +25,7 @@ class LinkSuggestionController extends Controller
     {
         $status = $request->query('status') === 'ignored' ? 'ignored' : 'new';
         $rows = LinkSuggestion::where('status', $status)
-            ->with(['aDevice:id,name,alias', 'bDevice:id,name,alias', 'aInterface:id,name', 'bInterface:id,name'])
+            ->with(['aDevice:id,name,alias,mgmt_ip', 'bDevice:id,name,alias,mgmt_ip', 'aInterface:id,name', 'bInterface:id,name'])
             ->latest('last_seen_at')->get()
             ->reject(fn (LinkSuggestion $s) => $neighbors->covered($s->a_device_id, $s->a_interface_id, $s->b_device_id, $s->b_interface_id))
             ->values();
@@ -42,11 +42,23 @@ class LinkSuggestionController extends Controller
             : (new LinkResource($link))->response()->setStatusCode(Response::HTTP_CREATED);
     }
 
-    /** Accept every new suggestion at once. */
-    public function acceptAll(AcceptLinkSuggestion $accept): JsonResponse
+    /**
+     * Accept every new suggestion at once, or with `ids` only those (what a search on the
+     * Discovery page shows). An id that is gone or no longer new is skipped.
+     */
+    public function acceptAll(Request $request, AcceptLinkSuggestion $accept): JsonResponse
     {
+        $data = $request->validate([
+            'ids' => ['sometimes', 'array', 'max:5000'],
+            'ids.*' => ['integer'],
+        ]);
+
         $created = 0;
-        foreach (LinkSuggestion::where('status', 'new')->orderBy('id')->get() as $s) {
+        $query = LinkSuggestion::where('status', 'new')->orderBy('id');
+        if (array_key_exists('ids', $data)) {
+            $query->whereIn('id', $data['ids']);
+        }
+        foreach ($query->get() as $s) {
             $s = $s->fresh(); // an earlier accept may have removed it as covered
             if ($s !== null && $accept($s) !== null) {
                 $created++;

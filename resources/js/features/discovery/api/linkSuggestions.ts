@@ -34,7 +34,9 @@ export function useLinkSuggestionAction(action: Action) {
 export function useAcceptAllLinkSuggestions() {
     const qc = useQueryClient();
     return useMutation({
-        mutationFn: async () => (await apiClient.post<{ data: { created: number } }>('/link-suggestions/accept-all')).data.data,
+        /** No ids: every new suggestion. With ids: only those (what a search shows). */
+        mutationFn: async (ids?: number[]) =>
+            (await apiClient.post<{ data: { created: number } }>('/link-suggestions/accept-all', ids ? { ids } : {})).data.data,
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: linkSuggestionKeys.all });
             qc.invalidateQueries({ queryKey: linkKeys.all });

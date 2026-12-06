@@ -1,5 +1,5 @@
-import { useState, type MouseEvent } from 'react';
-import { ArrowCounterClockwise, Check, CheckCircle, LinkSimple, Prohibit } from '@phosphor-icons/react';
+import { useMemo, useState, type MouseEvent } from 'react';
+import { ArrowCounterClockwise, Check, CheckCircle, LinkSimple, MagnifyingGlass, Prohibit, X } from '@phosphor-icons/react';
 import { useAcceptAllLinkSuggestions, useLinkSuggestionAction, useLinkSuggestions } from '../api/linkSuggestions';
 import { useIsAdmin } from '../../auth/api/auth';
 import { relativeTime } from '../../../lib/relativeTime';
@@ -12,6 +12,22 @@ const protocolLabel: Record<LinkSuggestion['protocol'], string> = { lldp: 'LLDP'
 
 function errorDetail(e: unknown): string | undefined {
     return (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
+}
+
+/** Everything a row shows, plus each device's management IP (not shown). */
+function searchText(s: LinkSuggestion): string {
+    return [s.a.device_name, s.a.interface_name, s.a.device_ip, s.b.device_name, s.b.interface_name, s.b.device_ip, protocolLabel[s.protocol]]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+}
+
+/** Case-insensitive; every word must appear somewhere (either end, port, IP or protocol). */
+function matchesSearch(s: LinkSuggestion, query: string): boolean {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return true;
+    const text = searchText(s);
+    return words.every((w) => text.includes(w));
 }
 
 /**
@@ -67,19 +83,24 @@ export function LinkSuggestions() {
     const ignore = useLinkSuggestionAction('ignore');
     const restore = useLinkSuggestionAction('restore');
     const acceptAll = useAcceptAllLinkSuggestions();
-    const count = suggestions?.length ?? 0;
+    // Kept across New / Ignored; cleared when the page is left (component state only).
+    const [query, setQuery] = useState('');
+    const total = suggestions?.length ?? 0;
+    const filtering = query.trim() !== '';
+    const shown = useMemo(() => (suggestions ?? []).filter((s) => matchesSearch(s, query)), [suggestions, query]);
+    const count = shown.length;
 
     return (
         <section className="space-y-3">
             <div className="flex items-center justify-between gap-2 px-1">
                 <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-white/30">
-                    Suggested links{count > 0 ? ` - ${count}` : ''}
+                    Suggested links{filtering ? ` - ${count} of ${total}` : total > 0 ? ` - ${total}` : ''}
                 </p>
                 <div className="flex items-center gap-2">
                     {isAdmin && status === 'new' && count > 1 && (
                         <button
                             onClick={() =>
-                                acceptAll.mutate(undefined, {
+                                acceptAll.mutate(filtering ? shown.map((s) => s.id) : undefined, {
                                     onSuccess: (r) => pushToast({ title: `${r.created} link${r.created === 1 ? '' : 's'} added`, tone: 'info' }),
                                     onError: (e) => pushToast({ title: "Couldn't add the links", detail: errorDetail(e), tone: 'down' }),
                                 })
@@ -87,7 +108,7 @@ export function LinkSuggestions() {
                             disabled={acceptAll.isPending}
                             className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-emerald-300 ring-1 ring-emerald-400/25 transition-colors duration-300 ease-fluid hover:bg-emerald-500/10 disabled:opacity-40"
                         >
-                            <CheckCircle weight="bold" className="h-3.5 w-3.5" /> Accept all
+                            <CheckCircle weight="bold" className="h-3.5 w-3.5" /> {filtering ? `Add ${count} shown` : 'Accept all'}
                         </button>
                     )}
                     <div className="flex items-center gap-1 rounded-full bg-white/5 p-0.5 text-[11px] ring-1 ring-white/10">
@@ -107,6 +128,31 @@ export function LinkSuggestions() {
                 </div>
             </div>
 
+            {(total > 0 || filtering) && (
+                <label className="relative block">
+                    <span className="sr-only">Search suggested links</span>
+                    <MagnifyingGlass weight="light" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+                    <input
+                        type="search"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        onKeyDown={(e) => e.key === 'Escape' && setQuery('')}
+                        placeholder="Search devices, ports, IPs"
+                        className="w-full rounded-xl bg-white/[0.03] py-2 pl-9 pr-9 text-sm text-white ring-1 ring-white/10 outline-none transition duration-300 ease-fluid placeholder:text-white/30 focus:bg-white/[0.05] focus:ring-2 focus:ring-emerald-400/60 [&::-webkit-search-cancel-button]:hidden"
+                    />
+                    {filtering && (
+                        <button
+                            type="button"
+                            onClick={() => setQuery('')}
+                            aria-label="Clear search"
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-white/40 transition-colors duration-300 ease-fluid hover:bg-white/5 hover:text-white/80"
+                        >
+                            <X weight="bold" className="h-3.5 w-3.5" />
+                        </button>
+                    )}
+                </label>
+            )}
+
             <ul className="space-y-1">
                 {isLoading && (
                     <li className="flex items-center gap-2 rounded-xl bg-white/[0.02] px-2.5 py-3 ring-1 ring-white/[0.06]">
@@ -114,7 +160,11 @@ export function LinkSuggestions() {
                     </li>
                 )}
 
-                {!isLoading && count === 0 && (
+                {!isLoading && total > 0 && count === 0 && (
+                    <li className="rounded-xl px-3 py-6 text-center text-xs text-white/35">No suggestions match &ldquo;{query.trim()}&rdquo;.</li>
+                )}
+
+                {!isLoading && total === 0 && (
                     <li className="rounded-xl px-3 py-6 text-center text-xs text-white/35">
                         {status === 'new'
                             ? 'Nothing to suggest yet. Links appear here when devices report their LLDP, CDP or MikroTik neighbours on discovery.'
@@ -122,7 +172,7 @@ export function LinkSuggestions() {
                     </li>
                 )}
 
-                {suggestions?.map((s) => (
+                {shown.map((s) => (
                     <li key={s.id} className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.02] px-2.5 py-2 ring-1 ring-white/[0.06]">
                         <span className="min-w-0">
                             <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">

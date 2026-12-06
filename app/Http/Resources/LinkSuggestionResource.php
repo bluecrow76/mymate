@@ -15,6 +15,8 @@ class LinkSuggestionResource extends JsonResource
         $end = fn ($device, $iface) => [
             'device_id' => $device?->id,
             'device_name' => $device?->alias ?: $device?->name,
+            // Not shown; the Discovery page's search matches on it.
+            'device_ip' => $device?->mgmt_ip,
             'interface_id' => $iface?->id,
             'interface_name' => $iface?->name,
         ];
