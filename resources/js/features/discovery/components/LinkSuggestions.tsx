@@ -1,6 +1,7 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import { ArrowCounterClockwise, Check, CheckCircle, LinkSimple, MagnifyingGlass, Prohibit, X } from '@phosphor-icons/react';
-import { useAcceptAllLinkSuggestions, useLinkSuggestionAction, useLinkSuggestions } from '../api/linkSuggestions';
+import { useAcceptAllLinkSuggestions, useIgnoreAllLinkSuggestions, useLinkSuggestionAction, useLinkSuggestions } from '../api/linkSuggestions';
+import { ConfirmDialog } from '../../../components/Dialog';
 import { useIsAdmin } from '../../auth/api/auth';
 import { relativeTime } from '../../../lib/relativeTime';
 import { pushToast } from '../../../lib/toast';
@@ -9,6 +10,8 @@ import { devicePath } from '../../device-page/lib/location';
 import type { LinkSuggestion, LinkSuggestionEnd } from '../../../types';
 
 const protocolLabel: Record<LinkSuggestion['protocol'], string> = { lldp: 'LLDP', cdp: 'CDP', mndp: 'MNDP', fdb: 'MAC table' };
+
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 
 function errorDetail(e: unknown): string | undefined {
     return (e as { response?: { data?: { message?: string } } })?.response?.data?.message;
@@ -83,6 +86,10 @@ export function LinkSuggestions() {
     const ignore = useLinkSuggestionAction('ignore');
     const restore = useLinkSuggestionAction('restore');
     const acceptAll = useAcceptAllLinkSuggestions();
+    const ignoreAll = useIgnoreAllLinkSuggestions();
+    // The ids are taken when the button is clicked, so a refresh while the dialog is open
+    // can't change what is acted on.
+    const [pending, setPending] = useState<{ action: 'add' | 'ignore'; ids: number[] } | null>(null);
     // Kept across New / Ignored; cleared when the page is left (component state only).
     const [query, setQuery] = useState('');
     const total = suggestions?.length ?? 0;
@@ -98,18 +105,22 @@ export function LinkSuggestions() {
                 </p>
                 <div className="flex items-center gap-2">
                     {isAdmin && status === 'new' && count > 1 && (
-                        <button
-                            onClick={() =>
-                                acceptAll.mutate(filtering ? shown.map((s) => s.id) : undefined, {
-                                    onSuccess: (r) => pushToast({ title: `${r.created} link${r.created === 1 ? '' : 's'} added`, tone: 'info' }),
-                                    onError: (e) => pushToast({ title: "Couldn't add the links", detail: errorDetail(e), tone: 'down' }),
-                                })
-                            }
-                            disabled={acceptAll.isPending}
-                            className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-emerald-300 ring-1 ring-emerald-400/25 transition-colors duration-300 ease-fluid hover:bg-emerald-500/10 disabled:opacity-40"
-                        >
-                            <CheckCircle weight="bold" className="h-3.5 w-3.5" /> {filtering ? `Add ${count} shown` : 'Accept all'}
-                        </button>
+                        <>
+                            <button
+                                onClick={() => setPending({ action: 'add', ids: shown.map((s) => s.id) })}
+                                disabled={acceptAll.isPending}
+                                className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-emerald-300 ring-1 ring-emerald-400/25 transition-colors duration-300 ease-fluid hover:bg-emerald-500/10 disabled:opacity-40"
+                            >
+                                <CheckCircle weight="bold" className="h-3.5 w-3.5" /> {filtering ? `Add ${count} shown` : 'Add all'}
+                            </button>
+                            <button
+                                onClick={() => setPending({ action: 'ignore', ids: shown.map((s) => s.id) })}
+                                disabled={ignoreAll.isPending}
+                                className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] text-white/55 ring-1 ring-white/10 transition-colors duration-300 ease-fluid hover:bg-white/5 hover:text-rose-300 disabled:opacity-40"
+                            >
+                                <Prohibit weight="bold" className="h-3.5 w-3.5" /> {filtering ? `Ignore ${count} shown` : 'Ignore all'}
+                            </button>
+                        </>
                     )}
                     <div className="flex items-center gap-1 rounded-full bg-white/5 p-0.5 text-[11px] ring-1 ring-white/10">
                         {([['New', 'new'], ['Ignored', 'ignored']] as const).map(([label, val]) => (
@@ -222,6 +233,38 @@ export function LinkSuggestions() {
                     </li>
                 ))}
             </ul>
+
+            {pending && (
+                <ConfirmDialog
+                    title={pending.action === 'add' ? 'Add links' : 'Ignore suggestions'}
+                    icon={pending.action === 'add' ? <CheckCircle weight="light" className="h-5 w-5" /> : <Prohibit weight="light" className="h-5 w-5" />}
+                    message={
+                        pending.action === 'add'
+                            ? `Add ${plural(pending.ids.length, 'link')}${filtering ? ' shown by your search' : ''}? Each becomes a link between its two devices.`
+                            : `Ignore ${plural(pending.ids.length, 'suggestion')}${filtering ? ' shown by your search' : ''}? They move to the Ignored list, where each can be restored.`
+                    }
+                    confirmLabel={pending.action === 'add' ? 'Add' : 'Ignore'}
+                    tone={pending.action === 'add' ? 'default' : 'danger'}
+                    busy={acceptAll.isPending || ignoreAll.isPending}
+                    onClose={() => setPending(null)}
+                    onConfirm={() => {
+                        const { action, ids } = pending;
+                        if (action === 'add') {
+                            acceptAll.mutate(ids, {
+                                onSuccess: (r) => pushToast({ title: `${plural(r.created, 'link')} added`, tone: 'info' }),
+                                onError: (e) => pushToast({ title: "Couldn't add the links", detail: errorDetail(e), tone: 'down' }),
+                                onSettled: () => setPending(null),
+                            });
+                        } else {
+                            ignoreAll.mutate(ids, {
+                                onSuccess: (r) => pushToast({ title: `${plural(r.ignored, 'suggestion')} ignored`, tone: 'info' }),
+                                onError: (e) => pushToast({ title: "Couldn't ignore the suggestions", detail: errorDetail(e), tone: 'down' }),
+                                onSettled: () => setPending(null),
+                            });
+                        }
+                    }}
+                />
+            )}
         </section>
     );
 }
