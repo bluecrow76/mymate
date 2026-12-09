@@ -54,7 +54,8 @@ class DeviceListScopeTest extends TestCase
 
     private function id(string $name): int
     {
-        return Device::where('name', $name)->value('id');
+        // Unscoped: a restricted operator's visibility scope would hide the device being named.
+        return Device::withoutGlobalScopes()->where('name', $name)->value('id');
     }
 
     /** @return list<string> the names the list returns for $scope, in the list's order */
