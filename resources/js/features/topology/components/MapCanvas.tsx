@@ -303,15 +303,15 @@ export function MapCanvas() {
     const [parentForId, setParentForId] = useState<number | null>(null); // parent picker
     const [deleteDeviceId, setDeleteDeviceId] = useState<number | null>(null); // delete confirmation
     const [bulkEditIds, setBulkEditIds] = useState<number[] | null>(null); // bulk edit of a multi-selection
+    const [traceDeviceId, setTraceDeviceId] = useState<number | null>(null); // node menu > Trace
+    const [upgradeDeviceId, setUpgradeDeviceId] = useState<number | null>(null); // node menu > Upgrade (confirm)
+    const upgrade = useUpgradeDevices();
     const [editDeviceId, setEditDeviceId] = useState<number | null>(null); // E / Edit device... on one device
     // Backspace / Delete on a selection, or Delete N devices from the menu: one confirmation for all of it.
     const [deletePlan, setDeletePlan] = useState<DeletePlan | null>(null);
     // Right-click a link (device link or a drawn link between child maps), or a child-map card.
     const [linkMenu, setLinkMenu] = useState<{ kind: 'link' | 'maplink'; id: number; x: number; y: number } | null>(null);
     const [childMenu, setChildMenu] = useState<{ mapId: number; x: number; y: number } | null>(null);
-    const [traceDeviceId, setTraceDeviceId] = useState<number | null>(null); // node menu > Trace
-    const [upgradeDeviceId, setUpgradeDeviceId] = useState<number | null>(null); // node menu > Upgrade (confirm)
-    const upgrade = useUpgradeDevices();
     // Node menu > Add to another map: the devices (with where they sit here) + the header label.
     const [addToOtherMap, setAddToOtherMap] = useState<{ devices: { deviceId: number; x: number; y: number }[]; title: string } | null>(null);
     // Arrange in grid (Tidy menu): the settings dialog, then "click where it goes" on the map.

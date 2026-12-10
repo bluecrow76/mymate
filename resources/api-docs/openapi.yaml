@@ -2836,6 +2836,25 @@ paths:
       responses:
         "200":
           description: The saved sets and the defaults.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/MapFitSets" }
+                  defaults: { $ref: "#/components/schemas/MapFitSets" }
+    put:
+      tags: [Settings]
+      summary: Update how Fit to view frames a map
+      description: Admin only. A gap is 0-50 for pct and 0-400 for px, and ignored for padding. geo takes no max_zoom.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MapFitSets" }
+      responses:
+        "200": { description: Updated; returns the saved sets and the defaults. }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /settings/map-tiles:
     get:
       tags: [Settings]
@@ -2849,12 +2868,6 @@ paths:
               schema:
                 type: object
                 properties:
-                  data: { $ref: "#/components/schemas/MapFitSets" }
-                  defaults: { $ref: "#/components/schemas/MapFitSets" }
-    put:
-      tags: [Settings]
-      summary: Update how Fit to view frames a map
-      description: Admin only. A gap is 0-50 for pct and 0-400 for px, and ignored for padding. geo takes no max_zoom.
                   data: { $ref: "#/components/schemas/MapTilesSetting" }
     put:
       tags: [Settings]
@@ -2864,10 +2877,6 @@ paths:
         required: true
         content:
           application/json:
-            schema: { $ref: "#/components/schemas/MapFitSets" }
-      responses:
-        "200": { description: Updated; returns the saved sets and the defaults. }
-        "422": { $ref: "#/components/responses/ValidationError" }
             schema:
               type: object
               required: [tiles]
@@ -3160,13 +3169,13 @@ components:
           schema: { $ref: "#/components/schemas/ValidationError" }
 
   schemas:
-    RoleMembers:
+    MapTilesSetting:
       type: object
-      required: [key, user_ids, group_ids]
+      required: [tiles, environment_default, overridden]
       properties:
-        key: { type: string, enum: [outages], description: "The role: a feature from `/user` `permissions`." }
-        user_ids: { type: array, items: { type: integer }, description: Operators given the role directly. }
-        group_ids: { type: array, items: { type: integer }, description: "Groups holding it; only restricted groups pass it on." }
+        tiles: { type: string, enum: [auto, light, dark], description: What everyone gets. }
+        environment_default: { type: string, enum: [auto, light, dark], description: MYMATE_MAP_TILES. }
+        overridden: { type: boolean, description: True when an admin's choice replaces the environment default. }
     MapFit:
       type: object
       description: How Fit to view frames a map on one surface.
@@ -3188,13 +3197,13 @@ components:
         map: { $ref: "#/components/schemas/MapFit" }
         wall: { allOf: [{ $ref: "#/components/schemas/MapFit" }], nullable: true, description: Logical wallboards; null = same as the Map page. }
         geo: { allOf: [{ $ref: "#/components/schemas/MapFit" }], nullable: true, description: Geographic mode, including geographic wallboards; null = same as the Map page. }
-    MapTilesSetting:
+    RoleMembers:
       type: object
-      required: [tiles, environment_default, overridden]
+      required: [key, user_ids, group_ids]
       properties:
-        tiles: { type: string, enum: [auto, light, dark], description: What everyone gets. }
-        environment_default: { type: string, enum: [auto, light, dark], description: MYMATE_MAP_TILES. }
-        overridden: { type: boolean, description: True when an admin's choice replaces the environment default. }
+        key: { type: string, enum: [outages], description: "The role: a feature from `/user` `permissions`." }
+        user_ids: { type: array, items: { type: integer }, description: Operators given the role directly. }
+        group_ids: { type: array, items: { type: integer }, description: "Groups holding it; only restricted groups pass it on." }
     CommandTemplateWrite:
       type: object
       required: [name, command, timeout]

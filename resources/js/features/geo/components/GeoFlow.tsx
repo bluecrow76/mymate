@@ -86,8 +86,7 @@ type Props = {
  * cleaner planning view (GitHub #22).
  */
 export function GeoFlow({
-    devices, links, memberIds, tileUrl, attribution, fitKey, fit, selectedDeviceId = null,
-    devices, links, memberIds, tileUrl, attribution, tiles, tilesControl = false, fitKey, selectedDeviceId = null,
+    devices, links, memberIds, tileUrl, attribution, tiles, tilesControl = false, fitKey, fit, selectedDeviceId = null,
     onDeviceClick, onDevicesMoved, emptyHint, topLeft, notes, noteHandlers, onConnectDevices, unplaced, onPlaceDevice,
     onNodeMenu, onEdgeMenu, noteEditRequest,
 }: Props) {

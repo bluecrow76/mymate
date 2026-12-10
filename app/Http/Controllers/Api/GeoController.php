@@ -24,8 +24,7 @@ use Illuminate\Support\Facades\Http;
 class GeoController extends Controller
 {
     /** Tile URL + attribution for the Leaflet overlay; geo is disabled when tile_url is empty. */
-    public function config(Settings $settings, MapFitSettings $fit): JsonResponse
-    public function config(Settings $settings, MapTilesSettings $tiles): JsonResponse
+    public function config(Settings $settings, MapFitSettings $fit, MapTilesSettings $tiles): JsonResponse
     {
         $tileUrl = (string) config('mymate.map.tile_url', '');
 

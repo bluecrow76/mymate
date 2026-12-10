@@ -1,7 +1,7 @@
-import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { SlidersHorizontal, X } from '@phosphor-icons/react';
 import { ScopeEditor } from '../../../components/ScopeEditor';
+import { useEscapeToClose } from '../../../lib/useEscapeToClose';
 import { setDashboardCycleS, setDashboardScope, useDashboardCycleS, useDashboardScope } from '../../../lib/shellStore';
 
 /**
@@ -20,14 +20,8 @@ export function DashboardSelectionDialog({ total, onClose }: { total: number | n
     const scope = useDashboardScope();
     const cycleS = useDashboardCycleS();
 
-    // Escape closes, regardless of focus.
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    // Escape closes, regardless of focus, and goes no further (eg out of wallboard mode).
+    useEscapeToClose(onClose);
 
     return createPortal(
         <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-start sm:p-4 sm:pt-[8vh]">

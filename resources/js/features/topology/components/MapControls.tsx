@@ -16,7 +16,7 @@ export function MapControls({ fit }: { fit?: MapFit }) {
     const fitMap = useFitMap(fit);
     const zoomPct = useStore((st) => Math.round(st.transform[2] * 100));
     const pillRef = useRef<HTMLDivElement>(null);
-    useMapKeyboardNav(() => fitView({ duration: 400, padding: fitPad }), pillRef); // + / - / 0 / arrows, the keyboard twin of these buttons
+    useMapKeyboardNav(() => fitMap({ duration: 400 }), pillRef); // + / - / 0 / arrows, the keyboard twin of these buttons
     const btn = 'grid h-8 w-8 place-items-center text-white/55 transition-colors duration-200 ease-fluid hover:bg-white/5 hover:text-white active:scale-95';
 
     return (
@@ -31,8 +31,7 @@ export function MapControls({ fit }: { fit?: MapFit }) {
                     <Minus weight="bold" className="h-4 w-4" />
                 </button>
                 <div className="mm-zoom-div mx-2 h-px bg-white/10" />
-                <button onClick={() => fitMap({ duration: 400 })} title="Fit to view" className={btn}>
-                <button onClick={() => fitView({ duration: 400, padding: fitPad })} title="Fit to view (0)" className={btn}>
+                <button onClick={() => fitMap({ duration: 400 })} title="Fit to view (0)" className={btn}>
                     <CornersOut weight="bold" className="h-4 w-4" />
                 </button>
             </div>

@@ -26,15 +26,6 @@ export function ModalShell({
     onClose: () => void;
     children: ReactNode;
 }) {
-    // Escape closes, regardless of focus.
-    useEffect(() => {
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
-export function ModalShell({ icon, title, onClose, children }: { icon?: ReactNode; title: string; onClose: () => void; children: ReactNode }) {
     // Escape closes, regardless of focus (only the topmost overlay - see useEscapeToClose).
     useEscapeToClose(onClose);
 
