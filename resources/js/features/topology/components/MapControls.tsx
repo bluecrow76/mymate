@@ -1,16 +1,17 @@
 import { Panel, useReactFlow, useStore } from '@xyflow/react';
 import { Plus, Minus, CornersOut } from '@phosphor-icons/react';
 import { useContrast } from '../../../lib/theme';
+import { useFitMap, type MapFit } from '../lib/fitMap';
 
 /**
  * Bespoke zoom/fit cluster - a rounded glass pill matching the map toolbar, in place of the
  * stock React Flow <Controls> (whose default buttons are an instant "this is a React Flow app"
  * tell). Uses the flow instance for zoom + fit.
  */
-export function MapControls() {
-    const { zoomIn, zoomOut, fitView } = useReactFlow();
+export function MapControls({ fit }: { fit?: MapFit }) {
+    const { zoomIn, zoomOut } = useReactFlow();
     const high = useContrast() === 'high';
-    const fitPad = high ? 0.08 : 0.3;
+    const fitMap = useFitMap(fit);
     const zoomPct = useStore((st) => Math.round(st.transform[2] * 100));
     const btn = 'grid h-8 w-8 place-items-center text-white/55 transition-colors duration-200 ease-fluid hover:bg-white/5 hover:text-white active:scale-95';
 
@@ -26,7 +27,7 @@ export function MapControls() {
                     <Minus weight="bold" className="h-4 w-4" />
                 </button>
                 <div className="mm-zoom-div mx-2 h-px bg-white/10" />
-                <button onClick={() => fitView({ duration: 400, padding: fitPad })} title="Fit to view" className={btn}>
+                <button onClick={() => fitMap({ duration: 400 })} title="Fit to view" className={btn}>
                     <CornersOut weight="bold" className="h-4 w-4" />
                 </button>
             </div>

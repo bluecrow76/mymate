@@ -12,6 +12,7 @@ use App\Models\MapNote;
 use App\Models\MapShare;
 use App\Support\DeviceGeo;
 use App\Support\MapDetail;
+use App\Support\MapFitSettings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -55,7 +56,11 @@ class PublicWallController extends Controller
                 ->values()->all();
         }
 
-        return response()->json(['data' => $data, 'share' => ['view' => $share->view]])
+        // How the wallboard frames the map (Settings > Map): `fit` for the logical view,
+        // `fit_geo` for the geographic one, which frames like geographic mode on the Map page.
+        $fit = app(MapFitSettings::class);
+
+        return response()->json(['data' => $data, 'share' => ['view' => $share->view, 'fit' => $fit->resolved('wall'), 'fit_geo' => $fit->resolved('geo')]])
             ->header('Cache-Control', 'no-store');
     }
 

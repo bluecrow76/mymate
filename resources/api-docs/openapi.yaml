@@ -1733,6 +1733,8 @@ paths:
                       geo_auto_zoom_max:
                         type: integer
                         description: The closest the Geo page zooms by itself, for search, cluster clicks and coordinates (MYMATE_GEOMAP_AUTO_ZOOM_MAX, 10-19).
+                      fit: { $ref: "#/components/schemas/MapFit" }
+                      fit_geo: { $ref: "#/components/schemas/MapFit" }
 
   # ------------------------------------------------------------------ Links
   /links:
@@ -2711,6 +2713,37 @@ paths:
         "200":
           description: Effective settings.
         "422": { $ref: "#/components/responses/ValidationError" }
+  /settings/map-fit:
+    get:
+      tags: [Settings]
+      summary: How Fit to view frames a map
+      description: >
+        Readable by any operator. Three sets: the Map page, logical wallboards, and geographic mode (on the
+        Map page and on geographic wallboards); wall and geo are null while they follow the Map page.
+        `defaults` is what the Settings card's Reset to defaults loads. The map pages get their resolved
+        sets from /map-config (fit, fit_geo), wallboards from their share.
+      responses:
+        "200":
+          description: The saved sets and the defaults.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: "#/components/schemas/MapFitSets" }
+                  defaults: { $ref: "#/components/schemas/MapFitSets" }
+    put:
+      tags: [Settings]
+      summary: Update how Fit to view frames a map
+      description: Admin only. A gap is 0-50 for pct and 0-400 for px, and ignored for padding. geo takes no max_zoom.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MapFitSets" }
+      responses:
+        "200": { description: Updated; returns the saved sets and the defaults. }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /settings/mail:
     get:
       tags: [Settings]
@@ -2995,6 +3028,27 @@ components:
         key: { type: string, enum: [outages], description: "The role: a feature from `/user` `permissions`." }
         user_ids: { type: array, items: { type: integer }, description: Operators given the role directly. }
         group_ids: { type: array, items: { type: integer }, description: "Groups holding it; only restricted groups pass it on." }
+    MapFit:
+      type: object
+      description: How Fit to view frames a map on one surface.
+      required: [padding, padding_high_contrast, vertical_align, vertical_gap_unit, vertical_gap, horizontal_align, horizontal_gap_unit, horizontal_gap]
+      properties:
+        padding: { type: integer, minimum: 0, maximum: 100, description: "% of space left around the map's contents." }
+        padding_high_contrast: { type: integer, minimum: 0, maximum: 100 }
+        vertical_align: { type: string, enum: [top, centre, bottom], description: Spare height goes to the other side. }
+        vertical_gap_unit: { type: string, enum: [padding, pct, px], description: "The gap on the aligned side: the gap Fit to view leaves on the tight side, % of the canvas height, or pixels." }
+        vertical_gap: { type: integer, minimum: 0 }
+        horizontal_align: { type: string, enum: [left, centre, right], description: Spare width goes to the other side. }
+        horizontal_gap_unit: { type: string, enum: [padding, pct, px], description: "As vertical_gap_unit, with % of the canvas width." }
+        horizontal_gap: { type: integer, minimum: 0 }
+        max_zoom: { type: integer, minimum: 50, maximum: 400, description: "The closest Fit to view zooms in, in %. Not used for geographic mode (fixed 4x)." }
+    MapFitSets:
+      type: object
+      required: [map, wall, geo]
+      properties:
+        map: { $ref: "#/components/schemas/MapFit" }
+        wall: { allOf: [{ $ref: "#/components/schemas/MapFit" }], nullable: true, description: Logical wallboards; null = same as the Map page. }
+        geo: { allOf: [{ $ref: "#/components/schemas/MapFit" }], nullable: true, description: Geographic mode, including geographic wallboards; null = same as the Map page. }
     CommandTemplateWrite:
       type: object
       required: [name, command, timeout]

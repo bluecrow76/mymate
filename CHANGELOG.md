@@ -33,6 +33,19 @@ of commit subjects.
   (`none` for no cause), and alert events by `--alert-type`, `--policy` and `--device`. `--dry-run`
   shows what would go, broken down by device and type; a manual run asks before deleting unless
   `--force`, and every run logs what it deleted.
+- Fit to view can be tuned for everyone in Settings > Map, with tabs for the Map page,
+  wallboards and geographic mode (geographic wallboards follow geographic mode); the last two
+  follow the Map page until switched to their own values. Each sets the padding around a map (and
+  a tighter one for high contrast), a vertical alignment (top, centred or bottom) and a horizontal
+  one (left, centred or right), and the closest it zooms in. Top alignment removes the empty band
+  above wide maps. The gap on the aligned side can match the padding or be set in % or pixels.
+  Reset to defaults loads the defaults into the card to adjust before saving. The defaults are
+  today's (30%, 8% for high contrast, centred, 200%); for the Map page, `MYMATE_MAP_FIT_PADDING`,
+  `MYMATE_MAP_FIT_PADDING_HIGH_CONTRAST`, `MYMATE_MAP_FIT_VERTICAL_ALIGN`,
+  `MYMATE_MAP_FIT_VERTICAL_GAP`, `MYMATE_MAP_FIT_HORIZONTAL_ALIGN`,
+  `MYMATE_MAP_FIT_HORIZONTAL_GAP` and `MYMATE_MAP_FIT_MAX_ZOOM` set them from the environment.
+  Wallboards and geographic mode move from their fixed 20% padding to the Map page's until given
+  their own.
 
 ## [2.3.0] - 2026-12-10
 
