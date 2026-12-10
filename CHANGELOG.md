@@ -136,6 +136,12 @@ of commit subjects.
   cluster; a Filter by device status and type, with Down only and Routers only shortcuts that
   combine; the Map page's zoom pill with Fit to view; and a Place devices panel that collapses and
   can be searched.
+- The dashboard's Edit selection now picks devices the way alert policies do: by device type,
+  by map (optionally with its sub-maps) and by name, with an Except section to leave some out.
+  New devices that match appear on their own, and a selection is no longer limited to 500
+  devices. It opens as a dialog (a sheet along the bottom on a phone), and the header says what
+  the grid is narrowed to. A saved pick of devices carries over; the selection is still kept in
+  each browser. The device list API (`GET /api/devices`) accepts the same `scope`, as JSON.
 
 ### Changed
 - Discovery: suggested links are listed by device name and port instead of by when they were last
