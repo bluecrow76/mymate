@@ -1,5 +1,5 @@
 import { displayName } from '../../../lib/deviceName';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { ReactFlow, useReactFlow, useNodesState, useEdgesState, type Connection, type Node, type Edge } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { MapPin, Note } from '@phosphor-icons/react';
@@ -11,6 +11,8 @@ import { bundleParallel, computeData, linkUtil, metaOf } from '../../topology/li
 import { fitWhenReady, useFitMap, type MapFit } from '../../topology/lib/fitMap';
 import { GeoStackNode } from './GeoStackNode';
 import { GeoTileLayer } from './GeoTileLayer';
+import { MapTilesControl } from './MapTilesControl';
+import { useMapTiles } from '../../../lib/mapTiles';
 import { LayerToggle, loadLayerPrefs, persistLayerPrefs, type LayerPrefs } from './geoLayers';
 import { project, unproject, computeBaseZoom } from '../lib/mercator';
 import type { Device, DeviceStatus, Link, MapNote } from '../../../types';
@@ -48,6 +50,11 @@ type Props = {
     memberIds: Set<number>; // the map's devices - only these (and links between them) are drawn
     tileUrl: string | null;
     attribution?: string;
+    /** The server's default tiles look (map config `tiles`). */
+    tiles?: string;
+    /** Offer the map settings button (bottom right), so this browser can pick its own tiles look.
+     *  Off on the public wallboard, which always shows the server's default. */
+    tilesControl?: boolean;
     fitKey: number | string | null; // frames the map once per key (the map id)
     fit?: MapFit; // the Geographic mode padding and alignment (Settings > Map)
     selectedDeviceId?: number | null;
@@ -60,6 +67,12 @@ type Props = {
     onConnectDevices?: (c: { a: number; b: number; aHandle: string | null; bHandle: string | null }) => void; // draw a link
     unplaced?: Device[]; // the map's devices with no position yet, offered for pinning
     onPlaceDevice?: (id: number, lat: number, lng: number) => void;
+    /** Right-click a device or label (the caller's menus); left out on the public wallboard. */
+    onNodeMenu?: (e: ReactMouseEvent, node: Node) => void;
+    /** Right-click a link. */
+    onEdgeMenu?: (e: ReactMouseEvent, edge: Edge) => void;
+    /** Put a label into editing (E, or Edit in its menu); `at` makes each request new. */
+    noteEditRequest?: { noteId: number; at: number } | null;
 };
 
 /**
@@ -74,7 +87,9 @@ type Props = {
  */
 export function GeoFlow({
     devices, links, memberIds, tileUrl, attribution, fitKey, fit, selectedDeviceId = null,
+    devices, links, memberIds, tileUrl, attribution, tiles, tilesControl = false, fitKey, selectedDeviceId = null,
     onDeviceClick, onDevicesMoved, emptyHint, topLeft, notes, noteHandlers, onConnectDevices, unplaced, onPlaceDevice,
+    onNodeMenu, onEdgeMenu, noteEditRequest,
 }: Props) {
     const { screenToFlowPosition } = useReactFlow();
     // Its own padding and alignment settings, and its own 4x ceiling: the basemap is drawn at a base
@@ -91,6 +106,7 @@ export function GeoFlow({
     // wallboard passes neither, so there it's a pure display.
     const readOnly = !onDevicesMoved;
     const clickable = !!onDeviceClick;
+    const tilesLook = useMapTiles(tiles, tilesControl);
 
     // Link layers, remembered with the other geo layer prefs.
     const [layers, setLayers] = useState<LayerPrefs>(loadLayerPrefs);
@@ -223,6 +239,13 @@ export function GeoFlow({
         setEdges(bundleParallel(built));
     }, [intraLinks, nodeIdOfDevice, statusById, setEdges, layers.links, layers.bandwidth, layers.ospf, clickable]);
 
+    // E / Edit on a label: the note node watches `editRequest`, as on the diagram.
+    useEffect(() => {
+        if (!noteEditRequest) return;
+        const id = `${NOTE_PREFIX}${noteEditRequest.noteId}`;
+        setNodes((nds) => nds.map((n) => (n.id === id ? { ...n, data: { ...n.data, editRequest: noteEditRequest.at } } : n)));
+    }, [noteEditRequest, setNodes]);
+
     // Selection highlight follows the inspector.
     useEffect(() => {
         setNodes((nds) => nds.map((n) => (n.type === 'device' ? { ...n, selected: Number(n.id) === selectedDeviceId } : n)));
@@ -240,8 +263,8 @@ export function GeoFlow({
     }, [nodes.length > 0, fitKey]);
 
     return (
-        <div ref={wrapRef} className="relative h-full">
-            {tileUrl && <GeoTileLayer baseZoom={baseZoom} tileUrl={tileUrl} />}
+        <div ref={wrapRef} data-map-keys className="relative h-full">
+            {tileUrl && <GeoTileLayer baseZoom={baseZoom} tileUrl={tileUrl} dark={tilesLook.dark} />}
             <ReactFlow
                 nodes={nodes}
                 edges={edges}
@@ -260,7 +283,12 @@ export function GeoFlow({
                     onConnectDevices({ a, b, aHandle: c.sourceHandle ?? null, bHandle: c.targetHandle ?? null });
                 }}
                 elementsSelectable={clickable}
+                // React Flow's own delete key is off: it only took cards off the screen. The caller's
+                // Backspace / Delete shortcuts ask first and do it for real.
+                deleteKeyCode={null}
                 onNodeClick={(_, node) => node.type === 'device' && onDeviceClick?.(Number(node.id))}
+                onNodeContextMenu={onNodeMenu}
+                onEdgeContextMenu={onEdgeMenu}
                 onNodeDragStop={(_, node, dragged) => {
                     if (!onDevicesMoved) return;
                     // A multi-select drag moves several nodes; save each of them, not just the one
@@ -348,6 +376,12 @@ export function GeoFlow({
                         <p className="mt-2 text-sm text-white/70">No devices on this map have coordinates yet</p>
                         <p className="mt-1 text-xs text-white/40">{emptyHint}</p>
                     </div>
+                </div>
+            )}
+            {tilesControl && tileUrl && (
+                // z-30 so the phone sheet covers everything else on the canvas.
+                <div className="absolute bottom-6 right-4 z-30">
+                    <MapTilesControl tiles={tilesLook} align="right" />
                 </div>
             )}
             {attribution && <div className="pointer-events-none absolute bottom-1 right-2 z-10 rounded bg-black/40 px-1 text-[9px] text-white/50">{attribution}</div>}
