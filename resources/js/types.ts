@@ -9,6 +9,13 @@ export type PasskeyStage = 'verified' | 'challenge' | 'enrol' | 'none';
  */
 export type RestrictedPermission = 'outages';
 
+/** A role (one RestrictedPermission key) with the operators and groups that hold it. Admin-only. */
+export interface RoleMembers {
+    key: string; // a key the server knows; may be newer than RestrictedPermission
+    user_ids: number[];
+    group_ids: number[];
+}
+
 /** The signed-in operator. */
 export interface AuthUser {
     id: number;

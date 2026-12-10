@@ -8,7 +8,23 @@ import { X } from '@phosphor-icons/react';
  * (backdrop blur - floating glass card - emerald primary). Escape and the backdrop
  * both dismiss; Enter submits the prompt.
  */
-export function ModalShell({ icon, title, onClose, children }: { icon?: ReactNode; title: string; onClose: () => void; children: ReactNode }) {
+export function ModalShell({
+    icon,
+    title,
+    subtitle,
+    wide = false,
+    onClose,
+    children,
+}: {
+    icon?: ReactNode;
+    title: string;
+    /** A line under the title. */
+    subtitle?: ReactNode;
+    /** Room for pickers and lists (max-w-xl) rather than a short form. */
+    wide?: boolean;
+    onClose: () => void;
+    children: ReactNode;
+}) {
     // Escape closes, regardless of focus.
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -27,16 +43,21 @@ export function ModalShell({ icon, title, onClose, children }: { icon?: ReactNod
             {/* Backdrop - a fixed element, so glass blur is allowed here (never on the canvas). */}
             <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
 
-            <div className="animate-rise relative w-full max-w-sm rounded-[1.5rem] bg-white/[0.05] p-1 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10">
+            <div
+                className={`animate-rise relative w-full ${wide ? 'max-w-xl' : 'max-w-sm'} rounded-[1.5rem] bg-white/[0.05] p-1 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.9)] ring-1 ring-white/10`}
+            >
                 <div className="max-h-[85vh] overflow-y-auto rounded-[calc(1.5rem-0.25rem)] bg-surface p-6 ring-1 ring-white/10">
-                    <header className="mb-4 flex items-start justify-between">
-                        <div className="flex items-center gap-3">
+                    <header className="mb-4 flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-center gap-3">
                             {icon && (
-                                <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/20">
+                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/20">
                                     {icon}
                                 </span>
                             )}
-                            <h2 className="text-base font-bold tracking-tight text-white">{title}</h2>
+                            <div className="min-w-0">
+                                <h2 className="text-base font-bold tracking-tight text-white">{title}</h2>
+                                {subtitle && <p className="text-xs text-white/40">{subtitle}</p>}
+                            </div>
                         </div>
                         <button
                             onClick={onClose}

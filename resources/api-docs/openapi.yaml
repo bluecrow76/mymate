@@ -2604,6 +2604,54 @@ paths:
         "204": { description: Changed. }
         "422": { $ref: "#/components/responses/ValidationError" }
 
+  /roles:
+    get:
+      tags: [Account]
+      summary: List roles and who holds them
+      description: |
+        Admin only. Each feature a restricted operator can be let into beyond their maps (the keys in
+        `/user` `permissions`), with the operators and groups whose grants include it. These are the
+        same grants the operator and group editors set. A grant on an operator or group that isn't
+        restricted is listed but does nothing until they are.
+      responses:
+        "200":
+          description: One entry per role. Not wrapped in `data`.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RoleMembers" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /roles/{role}:
+    put:
+      tags: [Account]
+      summary: Set a role's operators and groups
+      description: |
+        Admin only. Makes exactly these operators and groups the role's members: the role is added to
+        each listed one that lacks it and taken off every other that holds it, leaving their other
+        roles alone. Admins can't be members (they have every role). Logged with who changed what.
+      parameters:
+        - { name: role, in: path, required: true, schema: { type: string, enum: [outages] } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_ids, group_ids]
+              properties:
+                user_ids: { type: array, items: { type: integer } }
+                group_ids: { type: array, items: { type: integer } }
+      responses:
+        "200":
+          description: The role's members as saved.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoleMembers" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+
   # ----------------------------------------------------------------- Settings
   /settings:
     get:
@@ -2940,6 +2988,13 @@ components:
           schema: { $ref: "#/components/schemas/ValidationError" }
 
   schemas:
+    RoleMembers:
+      type: object
+      required: [key, user_ids, group_ids]
+      properties:
+        key: { type: string, enum: [outages], description: "The role: a feature from `/user` `permissions`." }
+        user_ids: { type: array, items: { type: integer }, description: Operators given the role directly. }
+        group_ids: { type: array, items: { type: integer }, description: "Groups holding it; only restricted groups pass it on." }
     CommandTemplateWrite:
       type: object
       required: [name, command, timeout]
