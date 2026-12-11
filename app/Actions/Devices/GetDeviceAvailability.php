@@ -2,6 +2,7 @@
 
 namespace App\Actions\Devices;
 
+use App\Models\AlertEvent;
 use App\Models\Device;
 use App\Models\Outage;
 use App\Support\DeviceEventRange;
@@ -18,6 +19,9 @@ use Carbon\CarbonImmutable;
  *
  * Markers come from GetDeviceEvents, so they follow its rules: config changes only when backups
  * are on and the viewer may see them, and the same per-source caps.
+ *
+ * Alerts also come as spans (fired -> resolved, or up to now while still firing) for the tab's
+ * Lanes view, which draws each alert as a bar where the strip only marks when it fired.
  */
 class GetDeviceAvailability
 {
@@ -25,6 +29,9 @@ class GetDeviceAvailability
     private const MARKER_TYPES = ['alert', 'backup', 'upgrade', 'reboot'];
 
     private const NOT_MARKED = ['alert' => ['resolved'], 'upgrade' => ['up_to_date']];
+
+    /** The most alert spans one range returns (newest kept), like GetDeviceEvents' per-source cap. */
+    private const ALERT_CAP = 500;
 
     public function __construct(private readonly GetDeviceEvents $events) {}
 
@@ -70,6 +77,30 @@ class GetDeviceAvailability
             }
         }
 
+        $alerts = AlertEvent::with('policy:id,name')
+            ->where(fn ($q) => $q->where('dedupe_key', "device:{$device->id}")->orWhere('dedupe_key', 'like', "device:{$device->id}:%"))
+            ->where('status', '!=', 'pending')
+            ->whereNotNull('fired_at')
+            ->where('fired_at', '<=', $to)
+            ->where(fn ($q) => $q->whereNull('resolved_at')->orWhere('resolved_at', '>=', $from))
+            ->latest('fired_at')->limit(self::ALERT_CAP)->get()
+            ->reverse();
+        $alertSpans = [];
+        foreach ($alerts as $a) {
+            $fired = CarbonImmutable::instance($a->fired_at)->utc();
+            $resolved = $a->resolved_at !== null ? CarbonImmutable::instance($a->resolved_at)->utc() : null;
+            $alertSpans[] = [
+                'id' => $a->id,
+                'start' => self::iso($fired->max($from)),
+                'end' => self::iso(($resolved ?? $to)->min($to)),
+                'fired_at' => self::iso($fired),
+                'resolved_at' => $resolved !== null ? self::iso($resolved) : null,
+                'open' => $resolved === null,
+                'title' => $a->policy?->name ?? 'Alert',
+                'message' => $a->message,
+            ];
+        }
+
         return [
             'range' => array_key_exists($range, DeviceEventRange::RANGES) ? $range : DeviceEventRange::DEFAULT,
             'from' => self::iso($from),
@@ -79,6 +110,7 @@ class GetDeviceAvailability
             'down_s' => $down,
             'outage_count' => count($spans),
             'outages' => $spans,
+            'alerts' => array_values($alertSpans), // oldest first
             'markers' => array_reverse($markers), // oldest first, the order they're drawn in
         ];
     }

@@ -424,4 +424,32 @@ class DeviceHistoryApiTest extends TestCase
         $this->assertSame('2026-09-24T21:02:00Z', $markers[0]['at']);
         $this->assertSame('Alert fired: CPU high', $markers[2]['title']);
     }
+
+    public function test_availability_returns_alerts_as_spans_for_the_lanes_view(): void
+    {
+        $this->actingAsUser();
+        $device = Device::factory()->create(['created_at' => '2026-01-01 00:00:00']);
+        $policy = AlertPolicy::factory()->create(['name' => 'CPU high']);
+        AlertEvent::create(['alert_policy_id' => $policy->id, 'dedupe_key' => "device:{$device->id}:metric:cpu", 'status' => 'resolved', 'message' => 'High cpu', 'fired_at' => '2026-09-25 08:00:00', 'resolved_at' => '2026-09-25 09:00:00']);
+        // fired before the range, still firing: clipped to the range's start, open to now
+        AlertEvent::create(['alert_policy_id' => $policy->id, 'dedupe_key' => "device:{$device->id}", 'status' => 'firing', 'message' => 'Still bad', 'fired_at' => '2026-09-10 08:00:00']);
+        // over before the range: left out
+        AlertEvent::create(['alert_policy_id' => $policy->id, 'dedupe_key' => "device:{$device->id}", 'status' => 'resolved', 'message' => 'Old', 'fired_at' => '2026-09-01 08:00:00', 'resolved_at' => '2026-09-01 09:00:00']);
+        // another device's: left out
+        AlertEvent::create(['alert_policy_id' => $policy->id, 'dedupe_key' => "device:{$device->id}9", 'status' => 'firing', 'message' => 'Not mine', 'fired_at' => '2026-09-25 08:00:00']);
+
+        $alerts = $this->getJson("/api/devices/{$device->id}/availability?range=7d")->assertOk()->json('data.alerts');
+
+        $this->assertCount(2, $alerts);
+        [$open, $done] = $alerts; // oldest first
+        $this->assertTrue($open['open']);
+        $this->assertSame('2026-09-19T12:34:56Z', $open['start']);
+        $this->assertSame('2026-09-26T12:34:56Z', $open['end']);
+        $this->assertSame('2026-09-10T08:00:00Z', $open['fired_at']);
+        $this->assertNull($open['resolved_at']);
+        $this->assertFalse($done['open']);
+        $this->assertSame(['2026-09-25T08:00:00Z', '2026-09-25T09:00:00Z'], [$done['start'], $done['end']]);
+        $this->assertSame('CPU high', $done['title']);
+        $this->assertSame('High cpu', $done['message']);
+    }
 }

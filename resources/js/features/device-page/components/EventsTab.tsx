@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { ArrowCircleDown, ArrowCircleUp, ArrowClockwise, Bell, BellSlash, CaretLeft, CaretRight, CheckCircle, GitCommit, Package, Power, type Icon } from '@phosphor-icons/react';
 import { useDeviceEvents, type DeviceEvent, type DeviceEventType, type EventRange } from '../api/devicePage';
 import { readEventsPrefs, writeEventsPrefs, type EventsPrefs } from '../lib/eventsPrefs';
-import { AvailabilityStrip, MARKER_COLOURS } from './AvailabilityStrip';
+import { AvailabilityStrip } from './AvailabilityStrip';
+import { MARKER_COLOURS } from './eventsChart';
 import { setQuery } from '../lib/location';
 import { relativeTime } from '../../../lib/relativeTime';
 import { Empty } from './ui';
@@ -68,6 +69,9 @@ export function EventsTab({ device }: { device: Device }) {
                     setPage(1);
                     savePrefs({ range });
                 }}
+                view={prefs.view}
+                onView={(view) => savePrefs({ view })}
+                types={types}
                 collapsed={prefs.collapsed}
                 onCollapsed={(collapsed) => savePrefs({ collapsed })}
             />

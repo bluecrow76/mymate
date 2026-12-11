@@ -311,6 +311,17 @@ export interface AvailabilityMarker {
     detail: string | null;
 }
 
+export interface AvailabilityAlert {
+    id: number;
+    start: string; // clipped to the range, for drawing
+    end: string;
+    fired_at: string; // the real times
+    resolved_at: string | null;
+    open: boolean; // still firing
+    title: string; // the policy's name
+    message: string | null;
+}
+
 export interface DeviceAvailability {
     range: EventRange;
     from: string;
@@ -320,6 +331,7 @@ export interface DeviceAvailability {
     down_s: number;
     outage_count: number;
     outages: AvailabilityOutage[];
+    alerts: AvailabilityAlert[]; // oldest first; drawn as bars in the Lanes view
     markers: AvailabilityMarker[]; // oldest first
 }
 

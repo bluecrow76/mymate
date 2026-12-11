@@ -21,7 +21,9 @@ of commit subjects.
   7d (the default), 30d and 90d, and the event list below now covers the same range. Uptime counts
   from when the device was added if that's inside the range. On phones the uptime sits under the
   legend instead of beside the bar. Icons in the event list now wear their marker's colour
-  (alerts amber, config changes blue, upgrades pink, reboots green). New endpoint
+  (alerts amber, config changes blue, upgrades pink, reboots green). A Strip / Lanes toggle
+  redraws the chart as one lane per event type, with outages and alerts as bars from start to
+  end; a type switched off in the list's filters keeps its lane, hatched. New endpoint
   `GET /api/devices/{device}/availability`, and `GET /api/devices/{device}/events` takes an
   optional `range`.
 
