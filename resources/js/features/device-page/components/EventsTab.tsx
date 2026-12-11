@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { ArrowCircleDown, ArrowCircleUp, ArrowClockwise, Bell, BellSlash, CaretLeft, CaretRight, CheckCircle, GitCommit, Package, Power, type Icon } from '@phosphor-icons/react';
-import { useDeviceEvents, type DeviceEvent, type DeviceEventType } from '../api/devicePage';
+import { useDeviceEvents, type DeviceEvent, type DeviceEventType, type EventRange } from '../api/devicePage';
+import { readEventsPrefs, writeEventsPrefs, type EventsPrefs } from '../lib/eventsPrefs';
+import { AvailabilityStrip } from './AvailabilityStrip';
 import { setQuery } from '../lib/location';
 import { relativeTime } from '../../../lib/relativeTime';
 import { Empty } from './ui';
@@ -29,11 +31,23 @@ function look(e: DeviceEvent): { icon: Icon; cls: string } {
 
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
 
-/** Everything that happened to the device, newest first, one page at a time. */
+const RANGE_WORDS: Record<EventRange, string> = { '12h': '12 hours', '24h': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days' };
+
+/**
+ * Everything that happened to the device over the chosen range, newest first, one page at a time,
+ * under the availability strip for the same range.
+ */
 export function EventsTab({ device }: { device: Device }) {
     const [types, setTypes] = useState<DeviceEventType[]>([]);
     const [page, setPage] = useState(1);
-    const { data, isLoading } = useDeviceEvents(device.id, page, types);
+    const [prefs, setPrefs] = useState<EventsPrefs>(readEventsPrefs);
+    const { data, isLoading } = useDeviceEvents(device.id, page, types, prefs.range);
+
+    const savePrefs = (next: Partial<EventsPrefs>) => {
+        const p = { ...prefs, ...next };
+        setPrefs(p);
+        writeEventsPrefs(p);
+    };
 
     const toggle = (t: DeviceEventType) => {
         setPage(1);
@@ -44,6 +58,16 @@ export function EventsTab({ device }: { device: Device }) {
 
     return (
         <div className="space-y-3">
+            <AvailabilityStrip
+                deviceId={device.id}
+                range={prefs.range}
+                onRange={(range) => {
+                    setPage(1);
+                    savePrefs({ range });
+                }}
+                collapsed={prefs.collapsed}
+                onCollapsed={(collapsed) => savePrefs({ collapsed })}
+            />
             <div className="flex flex-wrap items-center gap-1.5">
                 {TYPES.map((t) => (
                     <button
@@ -67,7 +91,7 @@ export function EventsTab({ device }: { device: Device }) {
             {isLoading ? (
                 <p className="text-sm text-white/35">Loading...</p>
             ) : !data || data.data.length === 0 ? (
-                <Empty>Nothing recorded for this device yet.</Empty>
+                <Empty>{types.length > 0 ? 'Nothing of these types' : 'Nothing recorded for this device'} in the last {RANGE_WORDS[prefs.range]}.</Empty>
             ) : (
                 <ol className="space-y-1">
                     {data.data.map((e) => {

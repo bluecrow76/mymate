@@ -142,6 +142,14 @@ of commit subjects.
   devices. It opens as a dialog (a sheet along the bottom on a phone), and the header says what
   the grid is narrowed to. A saved pick of devices carries over; the selection is still kept in
   each browser. The device list API (`GET /api/devices`) accepts the same `scope`, as JSON.
+- The device page's Events tab has an availability strip: one bar across the chosen range, green
+  while the device was up and red while it was down, with markers above it for alerts firing,
+  config changes, upgrades and reboots, and the uptime for the range ("98.62% up, 2 outages, 2h
+  19m down"). Hover a marker or an outage for its details (tap on a phone). Ranges are 12h, 24h,
+  7d (the default), 30d and 90d, and the event list below now covers the same range. Uptime counts
+  from when the device was added if that's inside the range. On phones the uptime sits under the
+  legend instead of beside the bar. New endpoint `GET /api/devices/{device}/availability`, and
+  `GET /api/devices/{device}/events` takes an optional `range`.
 
 ### Changed
 - Discovery: suggested links are listed by device name and port instead of by when they were last
