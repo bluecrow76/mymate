@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowCircleDown, ArrowCircleUp, ArrowClockwise, Bell, BellSlash, CaretLeft, CaretRight, CheckCircle, GitCommit, Package, Power, type Icon } from '@phosphor-icons/react';
 import { useDeviceEvents, type DeviceEvent, type DeviceEventType, type EventRange } from '../api/devicePage';
 import { readEventsPrefs, writeEventsPrefs, type EventsPrefs } from '../lib/eventsPrefs';
-import { AvailabilityStrip } from './AvailabilityStrip';
+import { AvailabilityStrip, MARKER_COLOURS } from './AvailabilityStrip';
 import { setQuery } from '../lib/location';
 import { relativeTime } from '../../../lib/relativeTime';
 import { Empty } from './ui';
@@ -16,17 +16,20 @@ const TYPES: { id: DeviceEventType; label: string }[] = [
     { id: 'reboot', label: 'Reboots' },
 ];
 
-function look(e: DeviceEvent): { icon: Icon; cls: string } {
+// Each icon wears its type's colour from the availability strip above (MARKER_COLOURS), so a
+// marker and its row match. Down / up keep the strip's red / green, a failed upgrade stays red,
+// and events with no marker (a resolved alert, an "already up to date" check) stay grey.
+function look(e: DeviceEvent): { icon: Icon; cls: string; color?: string } {
     if (e.type === 'outage') return e.kind === 'down' ? { icon: ArrowCircleDown, cls: 'text-rose-400' } : { icon: ArrowCircleUp, cls: 'text-emerald-400' };
-    if (e.type === 'alert') return e.kind === 'fired' ? { icon: Bell, cls: 'text-amber-300' } : { icon: BellSlash, cls: 'text-white/40' };
-    if (e.type === 'backup') return { icon: GitCommit, cls: 'text-sky-300' };
+    if (e.type === 'alert') return e.kind === 'fired' ? { icon: Bell, cls: '', color: MARKER_COLOURS.alert } : { icon: BellSlash, cls: 'text-white/40' };
+    if (e.type === 'backup') return { icon: GitCommit, cls: '', color: MARKER_COLOURS.backup };
     if (e.type === 'upgrade') {
         if (e.kind === 'failed') return { icon: Package, cls: 'text-rose-300' };
-        if (e.kind === 'done') return { icon: Package, cls: 'text-violet-300' };
+        if (e.kind === 'done') return { icon: Package, cls: '', color: MARKER_COLOURS.upgrade };
         if (e.kind === 'up_to_date') return { icon: CheckCircle, cls: 'text-white/40' };
-        return { icon: ArrowClockwise, cls: 'text-violet-300' }; // still going
+        return { icon: ArrowClockwise, cls: '', color: MARKER_COLOURS.upgrade }; // still going
     }
-    return { icon: Power, cls: 'text-white/50' };
+    return { icon: Power, cls: '', color: MARKER_COLOURS.reboot };
 }
 
 const dayLabel = (iso: string) => new Date(iso).toLocaleDateString([], { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
@@ -98,12 +101,12 @@ export function EventsTab({ device }: { device: Device }) {
                         const day = dayLabel(e.at);
                         const header = day !== lastDay;
                         lastDay = day;
-                        const { icon: I, cls } = look(e);
+                        const { icon: I, cls, color } = look(e);
                         return (
                             <li key={e.id}>
                                 {header && <p className="pt-3 pb-1 text-[10px] font-medium uppercase tracking-[0.18em] text-white/30">{day}</p>}
                                 <div className="flex items-start gap-3 rounded-xl bg-white/[0.02] px-3 py-2 ring-1 ring-white/[0.05]">
-                                    <I weight="fill" className={`mt-0.5 h-4 w-4 shrink-0 ${cls}`} />
+                                    <I weight="fill" className={`mt-0.5 h-4 w-4 shrink-0 ${cls}`} style={color ? { color } : undefined} />
                                     <div className="min-w-0 flex-1">
                                         <p className="text-sm text-white/85">{e.title}</p>
                                         {e.detail && <p className="truncate text-xs text-white/45" title={e.detail}>{e.detail}</p>}

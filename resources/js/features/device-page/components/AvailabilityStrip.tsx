@@ -20,11 +20,14 @@ type MarkerType = AvailabilityMarker['type'];
 
 // Event-type colours: the house categorical palette (OutageHistogram's PALETTE, validated for
 // CVD separation and contrast on the dark and light surfaces), one fixed slot per type.
+// Exported so the event list's icons wear the same colour as their markers.
+export const MARKER_COLOURS: Record<MarkerType, string> = { alert: '#c98500', backup: '#3987e5', upgrade: '#d55181', reboot: '#199e70' };
+
 const MARKERS: Record<MarkerType, { label: string; color: string; shape: string; w: number }> = {
-    alert: { label: 'Alert fired', color: '#c98500', shape: 'rounded-[1px]', w: 4 },
-    backup: { label: 'Config changes', color: '#3987e5', shape: 'rotate-45 rounded-[1px]', w: 10 },
-    upgrade: { label: 'Upgrades', color: '#d55181', shape: 'rounded-[2px]', w: 10 },
-    reboot: { label: 'Reboots', color: '#199e70', shape: 'rounded-full', w: 10 },
+    alert: { label: 'Alert fired', color: MARKER_COLOURS.alert, shape: 'rounded-[1px]', w: 4 },
+    backup: { label: 'Config changes', color: MARKER_COLOURS.backup, shape: 'rotate-45 rounded-[1px]', w: 10 },
+    upgrade: { label: 'Upgrades', color: MARKER_COLOURS.upgrade, shape: 'rounded-[2px]', w: 10 },
+    reboot: { label: 'Reboots', color: MARKER_COLOURS.reboot, shape: 'rounded-full', w: 10 },
 };
 const MARKER_ORDER: MarkerType[] = ['alert', 'backup', 'upgrade', 'reboot'];
 
