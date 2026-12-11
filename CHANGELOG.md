@@ -20,8 +20,10 @@ of commit subjects.
   19m down"). Hover a marker or an outage for its details (tap on a phone). Ranges are 12h, 24h,
   7d (the default), 30d and 90d, and the event list below now covers the same range. Uptime counts
   from when the device was added if that's inside the range. On phones the uptime sits under the
-  legend instead of beside the bar. New endpoint `GET /api/devices/{device}/availability`, and
-  `GET /api/devices/{device}/events` takes an optional `range`.
+  legend instead of beside the bar. Icons in the event list now wear their marker's colour
+  (alerts amber, config changes blue, upgrades pink, reboots green). New endpoint
+  `GET /api/devices/{device}/availability`, and `GET /api/devices/{device}/events` takes an
+  optional `range`.
 
 ## [2.3.0] - 2026-12-10
 
