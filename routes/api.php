@@ -445,6 +445,7 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     // Outage timeline - ?device_id= , ?state=open|closed.
     Route::get('outages', [OutageController::class, 'index'])->name('outages.index');
     Route::get('outages/histogram', [OutageController::class, 'histogram'])->name('outages.histogram');
+    Route::get('outages/lanes', [OutageController::class, 'lanes'])->name('outages.lanes');
     // A map's availability report. Named under outages. so restricted operators need the Outages grant.
     Route::get('maps/{map}/availability', MapAvailabilityController::class)->name('outages.map-availability');
 

@@ -169,6 +169,14 @@ of commit subjects.
   end; a type switched off in the list's filters keeps its lane, hatched. New endpoint
   `GET /api/devices/{device}/availability`, and `GET /api/devices/{device}/events` takes an
   optional `range`.
+- The Outages page's chart has a Lanes view (View: Histogram / Lanes, remembered per browser). Each
+  map branch or device type (whichever Colour by picks) gets a lane showing how many of its devices
+  were down at each moment, in slices of a quarter of a histogram bar (15 minutes over 24 hours),
+  so long outages stand apart from blips and a cascade reads across the lanes at once. Each lane is
+  scaled to its own peak ("peak 14 of 140"). Hover a slice for how many were down and which; click a
+  stretch, or drag across a lane, to list that group's outages that were down during it. New
+  endpoint `GET /api/outages/lanes`, and `GET /api/outages` takes `overlap=1` with `from` / `to` to
+  list outages down at any point in the window rather than only those that started in it.
 
 ### Changed
 - Discovery: suggested links are listed by device name and port instead of by when they were last
