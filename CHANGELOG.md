@@ -182,6 +182,13 @@ of commit subjects.
   maintenance window covering the device), so a cascade reads as a few devices down and then many
   parent down. The map and type lanes' tooltips say how many of those down were parent down.
   `GET /api/outages/lanes` takes `group_by=kind`.
+  Click a lane's name to open it into its devices: the 8 with the most downtime, each a thin bar on
+  the same time axis split into down, parent down and maintenance, with its total downtime. A
+  device's name opens its Events tab at the nearest range, and "and N more" lists the whole lane.
+  New endpoint `GET /api/outages/lanes/devices` (`lane` = a lane's key).
+- Coloured by type, the Outages chart lists device types in network order: Internet, Router,
+  Switch, Access point, Server, Unknown (it was biggest first), in the legend, the stacks and the
+  lanes. Maps are still listed biggest first.
 
 ### Changed
 - Discovery: suggested links are listed by device name and port instead of by when they were last
