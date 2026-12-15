@@ -17,8 +17,11 @@ of commit subjects.
 - An **Availability** page (`/availability`, in the menu under Outages): every map's uptime at a
   glance. One lane per map shows the share of its devices down at once over the range (red down,
   amber parent down), with the map's uptime, downtime, outage count and a dot for devices down now;
-  hover a stretch for who was down. Summary boxes show the network's uptime, maps with downtime,
-  outages and devices down now. Sub-maps are either rolled up into the maps above them (open a map
+  hover a stretch for who was down. Reboots are dots along the top of each lane, one for each
+  stretch in which any of the map's devices rebooted (as on the map report: only devices polled
+  over SNMP report them); hover one for how many, what they likely were and who. A Reboots switch
+  hides them, remembered per browser. Summary boxes show the network's uptime, maps with downtime,
+  outages (with the reboot count) and devices down now. Sub-maps are either rolled up into the maps above them (open a map
   to see its sub-maps, then its own devices as the map report's strips) or listed as lanes of their
   own. A device filter decides which devices count: device-type chips (all on; click to leave one
   out, "only" to keep just one) and More filters, the alert include / except editor for maps and
@@ -37,7 +40,7 @@ of commit subjects.
   sub-map. "Parent down" is worked out from the device's parent chain; maintenance windows are
   left out of the uptime; devices that aren't monitored are greyed out. On a phone the devices
   are cards, a tap opens their outages, and the filters move into a sheet. It shows Outages data,
-  so restricted operators need the Outages grant as well as the map. Reboots show as dots above
+  so restricted operators need the Outages grant as well as the map. Reboots show as dots on
   each strip, with a hint on hover (during maintenance, during or just after an outage so likely
   power, or no outage recorded); when the poller missed a reboot, a hollow "last boot" dot is
   worked out from the device's uptime. A "Most reboots" sort puts the busiest rebooters first.
