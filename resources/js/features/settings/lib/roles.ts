@@ -6,7 +6,7 @@ import type { Operator, OperatorGroup, RestrictedPermission } from '../../../typ
  * (under its key); add it here too to give it a proper label and hint.
  */
 export const RESTRICTED_PERMISSIONS: { key: RestrictedPermission; label: string; hint: string }[] = [
-    { key: 'outages', label: 'Outages', hint: 'the Outages page, for the devices on their maps' },
+    { key: 'outages', label: 'Outages', hint: 'the Outages and Availability pages, for the devices on their maps' },
 ];
 
 /** A role's label and hint; a key the browser doesn't know yet reads as its own name. */

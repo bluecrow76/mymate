@@ -9,7 +9,7 @@ import type { AlertScope } from '../types';
  * Lives in the shared core so the shell and the topology feature both read/write
  * it without a cross-feature import. No provider needed.
  */
-export type View = 'map' | 'mapAvailability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import';
+export type View = 'map' | 'mapAvailability' | 'availability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import';
 
 /** Per-device inspector view prefs. */
 export type ChartMode = 'util' | 'rate';
@@ -90,6 +90,7 @@ const VIEW_TO_PATH: Record<View, string> = {
     graphs: '/graphs',
     tools: '/tools',
     outages: '/outages',
+    availability: '/availability',
     syslog: '/syslog',
     alerts: '/alerts',
     upgrades: '/upgrades',
