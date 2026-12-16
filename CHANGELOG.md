@@ -19,7 +19,8 @@ of commit subjects.
   latency, coloured by packet loss, over smoke showing how far the readings spread. Sort worst
   first or by latency, jitter or name; look back 6 hours to 90 days; drag across one graph to
   zoom them all. It's drawn from the ping history My Mate already keeps. Smokeshows are saved in
-  each browser, and a copied link opens the same graphs for someone else.
+  each browser, and a copied link opens the same graphs for someone else. A Smokeshow button in
+  the map toolbar opens the graphs for the devices on that map.
 - **Outages page, next steps.** Summary tiles above the chart: outages (and how many devices),
   devices down now, time to recover (median and p90), downtime (with reboots, flagging those never
   seen down) and the device with the most outages; click one to jump to the matching list. The

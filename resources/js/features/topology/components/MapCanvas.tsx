@@ -36,6 +36,7 @@ import { LinkHistoryDialog } from './LinkHistoryDialog';
 import { AddChildMapDialog } from './AddChildMapDialog';
 import { MapLinkEditor } from './MapLinkEditor';
 import { MapSwitcher } from '../../maps/components/MapSwitcher';
+import { MapSmokeshowButton } from '../../smokeshow/components/MapSmokeshowButton';
 import { MapBreadcrumb } from '../../maps/components/MapBreadcrumb';
 import { MapSearch } from './MapSearch';
 import { MapNodeMenu, type NodeMenuState } from './MapNodeMenu';
@@ -1600,6 +1601,7 @@ export function MapCanvas() {
                     <MapBreadcrumb />
                     <MapSwitcher />
                     <MapAvailabilityButton />
+                    <MapSmokeshowButton />
                     <PlaybackBadge pb={play.pb} />
                     <span className="pointer-events-none hidden rounded-full bg-surface/80 px-3 py-1.5 font-mono text-[11px] tabular-nums text-white/50 ring-1 ring-white/10 backdrop-blur-xl sm:inline-block">
                         {mapDevices.length} nodes - {intraLinks.length} links
