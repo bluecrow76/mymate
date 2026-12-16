@@ -14,6 +14,7 @@ import { DevicesView } from '../devices/components/DevicesView';
 import { DevicePage } from '../device-page/components/DevicePage';
 import { DiscoveryView } from '../discovery/components/DiscoveryView';
 import { GraphsView } from '../graphs/components/GraphsView';
+import { SmokeshowView } from '../smokeshow/components/SmokeshowView';
 import { ToolsView } from '../tools/components/ToolsView';
 import { OutagesView } from '../outages/components/OutagesView';
 import { AvailabilityView } from '../availability/components/AvailabilityView';
@@ -92,6 +93,7 @@ export function AppShell() {
             {view === 'device' && <DevicePage />}
             {view === 'discovery' && <DiscoveryView />}
             {view === 'graphs' && <GraphsView />}
+            {view === 'smokeshow' && <SmokeshowView />}
             {view === 'tools' && <ToolsView />}
             {view === 'outages' && canViewOutages && <OutagesView />}
             {view === 'mapAvailability' && canViewOutages && <MapAvailabilityView />}
