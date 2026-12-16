@@ -43,6 +43,7 @@ use App\Http\Controllers\Api\MapPlaybackController;
 use App\Http\Controllers\Api\MapShareController;
 use App\Http\Controllers\Api\MapTilesSettingController;
 use App\Http\Controllers\Api\OutageController;
+use App\Http\Controllers\Api\OutageInsightController;
 use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\ProbeController;
 use App\Http\Controllers\Api\PublicWallController;
@@ -451,6 +452,10 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     // A map's availability report. Named under outages. so restricted operators need the Outages grant.
     Route::get('maps/{map}/availability', MapAvailabilityController::class)->name('outages.map-availability');
     Route::get('outages/long-down', [OutageController::class, 'longDown'])->name('outages.long-down');
+    Route::get('outages/summary', [OutageInsightController::class, 'summary'])->name('outages.summary');
+    Route::get('outages/devices', [OutageInsightController::class, 'devices'])->name('outages.devices');
+    Route::get('outages/incidents', [OutageInsightController::class, 'incidents'])->name('outages.incidents');
+    Route::get('outages/export', [OutageController::class, 'export'])->middleware('throttle:20,1')->name('outages.export');
     // The Availability page: every map's uptime at once. Named under outages. (the Outages grant).
     Route::get('availability', [AvailabilityController::class, 'index'])->name('outages.availability');
     Route::get('availability/preview', [AvailabilityController::class, 'preview'])
