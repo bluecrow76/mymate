@@ -235,6 +235,10 @@ of commit subjects.
   as the map's right-click menu, each opening the device's web page in a new tab. In the device
   panel they follow Winbox, SSH and Trace, in the menu's order. The device page's SSH link to an
   IPv6 address now puts it in brackets, so it works.
+- The Availability page and a map's availability report now fill the window, like Outages, rather than
+  stopping at 1400px. Their name column has a fixed width, so long map or device names (a sub-map's
+  full path in the Separate view) are cut off with "…" (hover for the whole name) instead of
+  squeezing the charts.
 
 ### Fixed
 - `Backspace` on the map no longer deletes things without asking. With a device selected it took
