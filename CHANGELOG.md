@@ -287,8 +287,13 @@ of commit subjects.
   each lane's top edge instead of in a band above it. On a phone the options move into a Filters
   sheet. The outage API takes the same `scope` filter as the Availability API; the old range names
   still work.
+- The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
+  (Availability, Graphs, Smokeshow, Tools), Monitoring (Alerts, Outages, Syslog) and Admin (Backups,
+  Discovery, Import, Upgrades, Settings). "Map" is now "Maps". On short screens the rows are tighter,
+  and the phone menu shows just the version in place of the map legend and server box.
 
 ### Fixed
+- On phones the main menu now scrolls, so the entries at the bottom are no longer cut off.
 - `Backspace` on the map no longer deletes things without asking. With a device selected it took
   the card off the screen only (it came back on reload) but deleted every link on that device
   for good, including links to devices on other maps; with links selected (a click selects one, a
