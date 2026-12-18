@@ -251,6 +251,12 @@ of commit subjects.
 - Coloured by type, the Outages chart lists device types in network order: Internet, Router,
   Switch, Access point, Server, Unknown (it was biggest first), in the legend, the stacks and the
   lanes. Maps are still listed biggest first.
+- Baselines: every night My Mate works out each device's usual latency, latency floor, loss and
+  jitter over the last week, and each WAN port's usual speed and daily traffic peak over the last
+  30 days (a port is WAN when its description starts with "wan", "wan1", "WAN3 ..." and so on).
+  Nothing uses them yet: they are the groundwork for alerts that fire when a connection is worse
+  than it usually is. Run `mymate:baselines:build` to build them now; settings are under
+  `mymate.baselines` (`MYMATE_BASELINES_*`).
 
 ### Changed
 - Discovery: suggested links are listed by device name and port instead of by when they were last
