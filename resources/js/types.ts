@@ -728,6 +728,7 @@ export interface AlertPolicyParams {
     loss_critical_pct?: number;
     loss_ratio?: number;
     flap_drops?: number;
+    upstream_grace_minutes?: number;
 }
 
 export interface AlertPolicy {
@@ -770,7 +771,7 @@ export interface AlertEvent {
     condition: string | null;
     status: 'firing' | 'resolved';
     message: string;
-    cause: string | null; // e.g. provider, saturated, path_change, flapping, port_speed
+    cause: string | null; // e.g. provider, saturated, path_change, flapping, port_speed, failover
     evidence: Record<string, unknown> | null; // the numbers behind the alert, for its graphs
     root_event_id: number | null; // the upstream alert this one is grouped under
     shadow: boolean; // recorded by a policy on trial, never delivered
