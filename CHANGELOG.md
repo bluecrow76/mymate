@@ -229,6 +229,15 @@ of commit subjects.
   `--include-submaps`); it never resets every device. `--unmonitor` also pauses their monitoring
   so they stay unknown, `--with-reboots` clears reboot history too, and `--dry-run` shows what
   would change. It asks first unless `--force`, and logs what it did.
+- Discovery: device and port names in the suggested links open the device (or port) page.
+  Ctrl-click (Cmd-click on a Mac) or middle-click opens it in a new tab.
+- Discovery: a search box on the suggested links filters by device name, port, protocol or a
+  device's management IP; several words must all match. While searching, Accept all becomes
+  "Add N shown" and adds only those (`POST /api/link-suggestions/accept-all` takes optional
+  `ids`). Each suggestion end in the API now includes `device_ip`.
+- Discovery: suggested links can be ignored in bulk with Ignore all (or "Ignore N shown" while
+  searching), via the new `POST /api/link-suggestions/ignore-all`. Add all and Ignore all both
+  ask for confirmation and act only on the suggestions listed.
 
 ### Changed
 - The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
@@ -268,6 +277,9 @@ of commit subjects.
   each lane's top edge instead of in a band above it. On a phone the options move into a Filters
   sheet. The outage API takes the same `scope` filter as the Availability API; the old range names
   still work.
+- Discovery: suggested links are listed by device name and port instead of by when they were last
+  seen, so the list no longer reshuffles every discovery pass. Each row shows the device whose name
+  sorts first on the left.
 
 ### Fixed
 - The high-utilisation alert now counts download on a link that has a port at one end only, such
