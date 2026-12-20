@@ -9,7 +9,7 @@ import type { AlertScope } from '../types';
  * Lives in the shared core so the shell and the topology feature both read/write
  * it without a cross-feature import. No provider needed.
  */
-export type View = 'map' | 'mapAvailability' | 'availability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import';
+export type View = 'map' | 'mapAvailability' | 'availability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'smokeshow' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import';
 
 /** Per-device inspector view prefs. */
 export type ChartMode = 'util' | 'rate';
@@ -88,6 +88,7 @@ const VIEW_TO_PATH: Record<View, string> = {
     device: '/devices', // the real path carries the id, see DEVICE_PAGE
     discovery: '/discovery',
     graphs: '/graphs',
+    smokeshow: '/smokeshow',
     tools: '/tools',
     outages: '/outages',
     availability: '/availability',
@@ -633,7 +634,7 @@ export function useDashboardCycleS(): number {
 }
 
 /** Views whose page state lives in the query, kept when the start-up URL is tidied. */
-const KEEPS_QUERY: ReadonlySet<View> = new Set<View>(['graphs', 'availability', 'outages']);
+const KEEPS_QUERY: ReadonlySet<View> = new Set<View>(['graphs', 'smokeshow', 'availability', 'outages']);
 
 // Keep the store in sync with browser Back/Forward, and normalise the initial URL.
 // Registered at module scope (runs once on import) - not a React effect, so StrictMode

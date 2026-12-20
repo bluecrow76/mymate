@@ -55,6 +55,7 @@ export type KeyId =
     | 'listSearch'
     | 'maps'
     | 'availability'
+    | 'smokeshow'
     | 'filter'
     | 'settings'
     | 'open'
@@ -107,6 +108,7 @@ export const KEYS: Record<KeyId, KeyDef> = {
     listSearch: { keys: ['/'], label: 'Search the device list (Esc leaves it)', views: ['devicesPage', 'upgradesPage'] },
     maps: { keys: ['M'], label: 'Switch map', views: MAP_PAGE },
     availability: { keys: ['A'], label: "This map's availability report", views: MAP_PAGE },
+    smokeshow: { keys: ['L'], label: "Smoke graphs of this map's latency and loss", views: MAP_PAGE },
     filter: { keys: ['F'], label: 'Filter devices by status and type', views: GEO_PAGE },
     settings: { keys: ['S'], label: 'Map settings (tiles, and pulses on the Geo page)', views: ['geoMode', 'geoPage'] },
     open: { keys: ['O'], label: 'Open the selected device, map or link', views: MAP_PAGE },
@@ -134,7 +136,7 @@ export const KEYS: Record<KeyId, KeyDef> = {
 export const KEY_GROUPS: { title: string; ids: KeyId[] }[] = [
     { title: 'Go to', ids: ['navOpen', 'navMove', 'navEnds', 'navLetter', 'navGo', 'navClose'] },
     { title: 'Move around', ids: ['zoomIn', 'zoomOut', 'fit', 'pan', 'panGeo'] },
-    { title: 'Find', ids: ['search', 'goTo', 'listSearch', 'maps', 'availability', 'filter'] },
+    { title: 'Find', ids: ['search', 'goTo', 'listSearch', 'maps', 'availability', 'smokeshow', 'filter'] },
     { title: 'Selection', ids: ['open', 'openTab', 'edit', 'remove', 'delete', 'deselect'] },
     { title: 'View', ids: ['panel', 'placePanel', 'settings', 'close'] },
     { title: 'Notes', ids: ['copy', 'paste', 'duplicate'] },

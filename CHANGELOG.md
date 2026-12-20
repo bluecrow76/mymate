@@ -250,6 +250,18 @@ of commit subjects.
   linked below it don't each send an alert of their own. A device linked upward more than once (a
   router on two internet connections, say) is only held back when every way up is down. A parent
   you set still wins. It's off by default, so existing policies behave as before.
+- Smokeshow shows a paused device as paused: its graph says when it was paused and hatches
+  the time since (nothing was pinged), "worst first" and the other rankings put it last, and the
+  live "now" figure reads paused rather than no reply.
+- Smokeshow, a new page between Graphs and Tools with Smokeping-style latency graphs. Pick devices
+  by type, map or name (the same filter alert policies use) and each gets a graph of its median
+  latency, coloured by packet loss, over smoke showing how far the readings spread; a moment of
+  loss also gets a faint column and a block on the zero line in its colour, so it's easy to spot
+  (Loss columns turns the columns off). Sort worst
+  first or by latency, jitter or name; look back 6 hours to 90 days; drag across one graph to
+  zoom them all. It's drawn from the ping history My Mate already keeps. Smokeshows are saved in
+  each browser, and a copied link opens the same graphs for someone else. Smokeshow in
+  the map's toolbar (or L, or the map's right-click menu) opens the graphs for that map's devices.
 
 ### Changed
 - The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
