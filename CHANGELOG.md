@@ -29,10 +29,17 @@ of commit subjects.
 - Settings > Geo map has a Paused devices section: show paused devices on the Geo map (off, as
   before) and on shared wallboards (on, as before, now drawn as paused).
 
+### Changed
+- The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
+  (Graphs, Tools), Monitoring (Alerts, Outages, Syslog) and Admin (Backups, Discovery, Import,
+  Upgrades, Settings). "Map" is now "Maps". On short screens the rows are tighter, and the phone
+  menu shows just the version in place of the map legend and server box.
+
 ### Fixed
 - The high-utilisation alert now counts download on a link that has a port at one end only, such
   as a router to a Starlink or ISP device. Before, only the router's upload was counted, so a
   saturated download never raised an alert. The map already showed these links correctly.
+- On phones the main menu now scrolls, so the entries at the bottom are no longer cut off.
 
 ## [2.3.0] - 2026-12-10
 
