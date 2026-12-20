@@ -27,6 +27,7 @@ import { AlertsView } from '../alerts/components/AlertsView';
 import { UpgradesView } from '../upgrades/components/UpgradesView';
 import { BackupsView } from '../backups/components/BackupsView';
 import { ImportView } from '../import/components/ImportView';
+import { SitesView } from '../sites/components/SitesView';
 import { useMapRoute } from '../maps/lib/useMapRoute';
 import { ShortcutHelp } from '../topology/components/ShortcutHelp';
 import { MapAvailabilityView } from '../maps/components/MapAvailabilityView';
@@ -106,6 +107,7 @@ export function AppShell() {
             {view === 'import' && <ImportView />}
             {/* `?` off the map pages (the map and Geo pages mount their own, listing their keys). */}
             {view !== 'map' && view !== 'geo' && <ShortcutHelp view={view === 'devices' ? 'devicesPage' : view === 'upgrades' ? 'upgradesPage' : 'page'} />}
+            {view === 'sites' && <SitesView />}
         </main>
     );
 

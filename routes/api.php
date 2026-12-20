@@ -54,6 +54,8 @@ use App\Http\Controllers\Api\SensorController;
 use App\Http\Controllers\Api\SettingController;
 use App\Http\Controllers\Api\SiteController;
 use App\Http\Controllers\Api\SiteHealthController;
+use App\Http\Controllers\Api\SiteKindController;
+use App\Http\Controllers\Api\SiteSuggestionController;
 use App\Http\Controllers\Api\SiteLinkController;
 use App\Http\Controllers\Api\SsoSettingController;
 use App\Http\Controllers\Api\SubnetController;
@@ -553,13 +555,31 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
 
     // Sites: physical locations (towers, fiber cabinets, POPs) devices sit at. Devices
     // inherit their site's coordinates on the geo map, so a whole tower places at once.
+    // Devices at no site, for the Sites page's third tab. Before the resource, so "unsited"
+    // isn't read as a site id.
+    Route::get('sites/unsited', [SiteController::class, 'unsited'])->name('sites.unsited');
     Route::apiResource('sites', SiteController::class)
         ->only(['index', 'show', 'store', 'update', 'destroy']);
+    // The Sites page: several sites' kind at once, a site's devices, adding/removing them by
+    // hand, and finding ones to add.
+    Route::post('sites/kind', [SiteController::class, 'setKind'])->name('sites.kind');
+    Route::get('sites/{site}/devices', [SiteController::class, 'devices'])->name('sites.devices');
+    Route::post('sites/{site}/devices', [SiteController::class, 'addDevices'])->name('sites.devices.add');
+    Route::post('sites/{site}/devices/remove', [SiteController::class, 'removeDevices'])->name('sites.devices.remove');
+    Route::get('sites/{site}/candidates', [SiteController::class, 'candidates'])->name('sites.candidates');
+    // Sites to create from the groupings SiteGroups makes (admin-only, reads too).
+    Route::get('site-suggestions', [SiteSuggestionController::class, 'index'])->name('site-suggestions.index');
+    Route::post('site-suggestions/apply', [SiteSuggestionController::class, 'apply'])->name('site-suggestions.apply');
+    // Site kinds, defined by admins in Settings.
+    Route::post('site-kinds/order', [SiteKindController::class, 'order'])->name('site-kinds.order');
+    Route::apiResource('site-kinds', SiteKindController::class)->only(['index', 'store', 'update', 'destroy']);
 
     // Auto-discovery: authorized scan ranges + the candidate review queue.
     Route::apiResource('subnets', SubnetController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::post('subnets/{subnet}/scan', [SubnetController::class, 'scan'])
         ->middleware('throttle:10,1')->name('subnets.scan');
+    Route::get('subnets/{subnet}/site-devices', [SubnetController::class, 'siteDevices'])->name('subnets.site-devices');
+    Route::post('subnets/{subnet}/site-devices', [SubnetController::class, 'applySite'])->name('subnets.site-devices.apply');
     Route::get('discovery-candidates', [DiscoveryCandidateController::class, 'index'])
         ->name('discovery-candidates.index');
     Route::post('discovery-candidates/{candidate}/approve', [DiscoveryCandidateController::class, 'approve'])

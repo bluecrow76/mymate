@@ -9,7 +9,7 @@ import type { AlertScope } from '../types';
  * Lives in the shared core so the shell and the topology feature both read/write
  * it without a cross-feature import. No provider needed.
  */
-export type View = 'map' | 'mapAvailability' | 'availability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'smokeshow' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import';
+export type View = 'map' | 'mapAvailability' | 'availability' | 'geo' | 'dashboard' | 'devices' | 'device' | 'discovery' | 'graphs' | 'smokeshow' | 'tools' | 'outages' | 'syslog' | 'alerts' | 'upgrades' | 'backups' | 'settings' | 'import' | 'sites';
 
 /** Per-device inspector view prefs. */
 export type ChartMode = 'util' | 'rate';
@@ -98,6 +98,7 @@ const VIEW_TO_PATH: Record<View, string> = {
     backups: '/backups',
     settings: '/settings',
     import: '/import',
+    sites: '/sites', // also /sites/suggested, /sites/unsited and /sites/{id}, see SITES_PAGE
 };
 
 // The full device page (/devices/{id}, /devices/{id}/ports/{ifId}) carries ids in its path,
@@ -111,6 +112,8 @@ const MAP_PAGE = /^\/maps\/(\d+)(?:-[^/]*)?$/;
 
 // A map's availability report: /maps/{id}-{slug}/availability. The page reads its range from the query.
 const MAP_AVAILABILITY = /^\/maps\/(\d+)(?:-[^/]*)?\/availability$/;
+// The Sites page's sub-pages: the suggestions, devices without a site, and one site's page.
+const SITES_PAGE = /^\/sites\/(suggested|unsited|\d+)$/;
 
 function normalisePath(pathname: string): string {
     return pathname.replace(/\/+$/, '').toLowerCase() || '/';
@@ -121,6 +124,7 @@ function pathToView(pathname: string): View {
     if (DEVICE_PAGE.test(p)) return 'device';
     if (MAP_PAGE.test(p)) return 'map';
     if (MAP_AVAILABILITY.test(p)) return 'mapAvailability';
+    if (SITES_PAGE.test(p)) return 'sites';
     return (Object.keys(VIEW_TO_PATH) as View[]).find((v) => VIEW_TO_PATH[v] === p) ?? 'map';
 }
 
@@ -651,9 +655,11 @@ if (typeof window !== 'undefined') {
     if (state.view !== 'device' && !isWall()) {
         const path = state.view === 'map'
             ? mapPath(state.activeMapId)
-            : state.view === 'mapAvailability'
-              ? window.location.pathname + window.location.search
-              : VIEW_TO_PATH[state.view] + (KEEPS_QUERY.has(state.view) ? window.location.search : '');
+            : state.view === 'sites'
+              ? window.location.pathname // keeps /sites/suggested and /sites/{id}
+              : state.view === 'mapAvailability'
+                ? window.location.pathname + window.location.search
+                : VIEW_TO_PATH[state.view] + (KEEPS_QUERY.has(state.view) ? window.location.search : '');
         window.history.replaceState({ view: state.view }, '', path);
     }
 }
