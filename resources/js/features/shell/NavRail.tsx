@@ -1,4 +1,4 @@
-import { MapTrifold, GlobeHemisphereWest, SquaresFour, ListDashes, MagnifyingGlass, ChartLine, Wrench, Warning, Bell, ArrowCircleUp, Archive, Scroll, GearSix, DownloadSimple, X, CaretDoubleLeft, CaretDoubleRight, type Icon } from '@phosphor-icons/react';
+import { MapTrifold, GlobeHemisphereWest, SquaresFour, ListDashes, MagnifyingGlass, ChartLine, Wrench, Warning, Pulse, Bell, ArrowCircleUp, Archive, Scroll, GearSix, DownloadSimple, X, CaretDoubleLeft, CaretDoubleRight, type Icon } from '@phosphor-icons/react';
 import { useView, setView, useNavOpen, setNavOpen, useNavCollapsed, setNavCollapsed, type View } from '../../lib/shellStore';
 import { useUpdateCheck } from '../settings/api/updateCheck';
 import { MapLegend } from './MapLegend';
@@ -24,6 +24,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
     {
         title: 'Analysis',
         items: [
+            { id: 'availability', label: 'Availability', icon: Pulse },
             { id: 'graphs', label: 'Graphs', icon: ChartLine },
             { id: 'tools', label: 'Tools', icon: Wrench },
         ],
@@ -132,10 +133,11 @@ function NavContent({ outageCount, alertCount, collapsible = false }: { outageCo
     const { data: me } = useCurrentUser();
     // The column and the drawer both render this, so the section headings' ids need a prefix each.
     const idPrefix = useId();
-    // Outages is hidden from a restricted operator who hasn't been given it (directly or by a group).
+    // Outages (and Availability, which shows the same data) is hidden from a restricted operator who
+    // hasn't been given it (directly or by a group).
     // Syslog isn't open to a restricted operator at all (messages from unassigned senders can't be
     // scoped to their maps).
-    const shown = (it: NavItem) => (it.id !== 'outages' || me?.can_view_outages !== false) && (it.id !== 'syslog' || me?.restricted !== true);
+    const shown = (it: NavItem) => ((it.id !== 'outages' && it.id !== 'availability') || me?.can_view_outages !== false) && (it.id !== 'syslog' || me?.restricted !== true);
     const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter(shown) })).filter((s) => s.items.length > 0);
     // This install's version, from the update-check endpoint (VERSION file / MYMATE_VERSION).
     const { data: update } = useUpdateCheck();

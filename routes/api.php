@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AlertPolicyController;
 use App\Http\Controllers\Api\AlertTransportController;
 use App\Http\Controllers\Api\ApiTokenController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BackupSettingController;
 use App\Http\Controllers\Api\CmrSettingController;
 use App\Http\Controllers\Api\CommandRunController;
@@ -41,6 +42,7 @@ use App\Http\Controllers\Api\MapPlaybackController;
 use App\Http\Controllers\Api\MapShareController;
 use App\Http\Controllers\Api\MapTilesSettingController;
 use App\Http\Controllers\Api\OutageController;
+use App\Http\Controllers\Api\OutageInsightController;
 use App\Http\Controllers\Api\PasskeyController;
 use App\Http\Controllers\Api\ProbeController;
 use App\Http\Controllers\Api\PublicWallController;
@@ -444,6 +446,17 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     Route::get('outages/histogram', [OutageController::class, 'histogram'])->name('outages.histogram');
     // A map's availability report. Named under outages. so restricted operators need the Outages grant.
     Route::get('maps/{map}/availability', MapAvailabilityController::class)->name('outages.map-availability');
+    Route::get('outages/lanes', [OutageController::class, 'lanes'])->name('outages.lanes');
+    Route::get('outages/lanes/devices', [OutageController::class, 'laneDevices'])->name('outages.lane-devices');
+    Route::get('outages/long-down', [OutageController::class, 'longDown'])->name('outages.long-down');
+    Route::get('outages/summary', [OutageInsightController::class, 'summary'])->name('outages.summary');
+    Route::get('outages/devices', [OutageInsightController::class, 'devices'])->name('outages.devices');
+    Route::get('outages/incidents', [OutageInsightController::class, 'incidents'])->name('outages.incidents');
+    Route::get('outages/export', [OutageController::class, 'export'])->middleware('throttle:20,1')->name('outages.export');
+    // The Availability page: every map's uptime at once. Named under outages. (the Outages grant).
+    Route::get('availability', [AvailabilityController::class, 'index'])->name('outages.availability');
+    Route::get('availability/preview', [AvailabilityController::class, 'preview'])
+        ->middleware('throttle:120,1')->name('outages.availability-preview');
 
     // Received syslog (FR-41). Not open to restricted operators (RestrictedAccess); assigning a
     // sender is a write, so admin-only (RestrictWritesToAdmins).

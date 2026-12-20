@@ -56,7 +56,7 @@ export function useWidth(ref: RefObject<HTMLElement | null>, deps: unknown[] = [
 }
 
 /** Tick spacing per range: [step, unit]. Days are counted on the viewer's clock. */
-const TICKS: Record<EventRange, [number, 'h' | 'd']> = { '12h': [2, 'h'], '24h': [4, 'h'], '7d': [1, 'd'], '30d': [5, 'd'], '90d': [14, 'd'] };
+const TICKS: Record<EventRange, [number, 'h' | 'd']> = { '6h': [1, 'h'], '12h': [2, 'h'], '24h': [4, 'h'], '7d': [1, 'd'], '30d': [5, 'd'], '90d': [14, 'd'] };
 
 function ticks(range: EventRange, from: number, to: number): { t: number; label: string }[] {
     const [step, unit] = TICKS[range];
@@ -201,7 +201,7 @@ export function TipCard({ tip, width, offset = 0, pinned, onClose }: { tip: Tip;
                     <p className="pr-4 font-semibold">{tip.outage.open ? `Down for ${fmtDuration(tip.outage.duration_s)} so far` : `Down for ${fmtDuration(tip.outage.duration_s)}`}</p>
                     <p className="font-mono text-white/55">
                         {fmtStamp(Date.parse(tip.outage.started_at))}
-                        {tip.outage.ended_at ? ` - ${fmtStamp(Date.parse(tip.outage.ended_at))}` : ' - still down'}
+                        {tip.outage.until_paused ? ' - until paused' : tip.outage.ended_at ? ` - ${fmtStamp(Date.parse(tip.outage.ended_at))}` : ' - still down'}
                     </p>
                     {tip.outage.cause && <p className="text-white/55">{tip.outage.cause}</p>}
                 </>

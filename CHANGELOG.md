@@ -136,6 +136,81 @@ of commit subjects.
   each strip, with a hint on hover (during maintenance, during or just after an outage so likely
   power, or no outage recorded); when the poller missed a reboot, a hollow "last boot" dot is
   worked out from the device's uptime. A "Most reboots" sort puts the busiest rebooters first.
+- Availability and Outages treat paused devices as paused. A device paused while it was down
+  used to stay "down now" for good, its open outage growing every day. Now its strip is measured
+  up to the pause and hatched after it, its uptime reads "until paused", it isn't counted as
+  down now (the Down now tiles say how many are paused instead), its outage stops counting at
+  the pause, and it gets the struck-through paused dot.
+- The availability bar on a device's Events tab shows a paused device as paused: green only up
+  to the pause and hatched after it, "up until paused", and "Paused since 4 Nov" in place of
+  "Down now"; an outage running when it was paused stops there.
+- **Outages page, next steps.** Summary tiles above the chart: outages (and how many devices),
+  devices down now, time to recover (median and p90), downtime (with reboots, flagging those never
+  seen down) and the device with the most outages; click one to jump to the matching list. The
+  list now has three views: **Outages** (every column sorts, 100 at a time with Load more; the
+  old 500-row cap is gone), **By device** (one row per device with its uptime strip, outages,
+  downtime, longest, last down and uptime, all sortable) and **Incidents** (a device's outage with
+  the devices under it that went down while it was down, folded together; a device flapping
+  through many lone outages becomes one row). A search box narrows the list views by device name,
+  alias, management address or cause. **CSV** downloads every outage that matches, in the order
+  shown. Clicking a row opens a device panel (a sheet on a phone): the device's uptime, outages
+  and strip over the range, its parent, its outages and reboots, and links to the map, its Events
+  tab and its page. Devices with 5 or more outages in the range are marked as flapping; the
+  threshold is in the settings gear (3, 5, 10 or 20). The list view is remembered and in the URL.
+  New API endpoints: `outages/summary`, `outages/devices`, `outages/incidents` and
+  `outages/export`; `GET /api/outages` takes `per_page`, `offset`, `sort`, `dir` and `q`, returning
+  `meta.total` when paged (without `per_page` it behaves as before).
+- An **Availability** page (`/availability`, in the menu above Outages): every map's uptime at a
+  glance. One lane per map shows the share of its devices down at once over the range (red down,
+  amber parent down), with the map's uptime, downtime, outage count and a dot for devices down now;
+  hover a stretch for who was down. Reboots are dots along the top of each lane, one for each
+  stretch in which any of the map's devices rebooted (as on the map report: only devices polled
+  over SNMP report them); hover one for how many, what they likely were and who. A Reboots switch
+  hides them, remembered per browser. Summary boxes show the network's uptime, maps with downtime,
+  outages (with the reboot count) and devices down now. Sub-maps are either rolled up into the maps above them (open a map
+  to see its sub-maps, then its own devices as the map report's strips) or listed as lanes of their
+  own. A device filter decides which devices count: device-type chips (all on; click to leave one
+  out, "only" to keep just one) and More filters, the alert include / except editor for maps and
+  single devices. Ranges 12h to 90d; sort by worst first, most outages, name or map order; hide maps
+  at 100%. The range, sub-maps view and filter are in the URL and kept per browser. On a phone the
+  lanes are cards and the options move into a Filters sheet. It shows Outages data, so restricted
+  operators need the Outages grant, and see only their own maps and devices.
+- The Outages page's chart has a Lanes view (View: Histogram / Lanes, remembered per browser). Each
+  map branch or device type (whichever Colour by picks) gets a lane showing how many of its devices
+  were down at each moment, in slices of a quarter of a histogram bar (15 minutes over 24 hours),
+  so long outages stand apart from blips and a cascade reads across the lanes at once. Each lane is
+  scaled to its own peak ("peak 14 of 140"). Hover a slice for how many were down and which; click a
+  stretch, or drag across a lane, to list that group's outages that were down during it. New
+  endpoint `GET /api/outages/lanes`, and `GET /api/outages` takes `overlap=1` with `from` / `to` to
+  list outages down at any point in the window rather than only those that started in it.
+  In Lanes, Colour by has a third choice, **Kind**: Down, Parent down (a device up its parent
+  chain was down too, worked out as on the map availability report) and Maintenance (inside a
+  maintenance window covering the device), so a cascade reads as a few devices down and then many
+  parent down. The map and type lanes' tooltips say how many of those down were parent down.
+  `GET /api/outages/lanes` takes `group_by=kind`.
+  Click a lane's name to open it into its devices: the 8 with the most downtime, each a thin bar on
+  the same time axis split into down, parent down and maintenance, with its total downtime. A
+  device's name opens its Events tab at the nearest range, and "and N more" lists the whole lane.
+  New endpoint `GET /api/outages/lanes/devices` (`lane` = a lane's key).
+- Reboots on the Outages chart (a **Reboots** toggle in its header, on by default, remembered per
+  browser). The header counts them ("14 reboots, 4 not seen down"); the histogram gets a strip
+  under the bars with each bar's reboots; each lane gets a row of dots along its top, amber when
+  no outage explains the reboot (it came back within the ping interval). Hover for which devices;
+  click a dot to open the device's Events tab, or to list that slice when several rebooted. An
+  opened lane's devices show each reboot above their bar, with a hollow dot for the last boot
+  worked out from uptime. In Kind, a reboot sits over the lane of what the device was doing then,
+  and a "Rebooted, not seen down" lane collects the rest. Only devices polled over SNMP report
+  reboots. The histogram, lanes and lane devices responses gain `reboots` fields.
+- **Hide long-term down** on the Outages page (on by default): devices that were down for the
+  whole range and went down more than a day ago leave the list and the chart, so weeks-dead
+  devices stop crowding out what's happening now and the lanes scale to real changes. A line above
+  the list says how many were hidden, with "show them" to list only those. How long counts as
+  long-term (2 hours to a week) is in the gear, and Clear's defaults can include it. The nav
+  badge is unchanged. `GET /api/outages` (and the histogram and lanes) take `long_down=hide|only`
+  and `long_down_after` seconds; new `GET /api/outages/long-down` counts the hidden devices.
+- Coloured by type, the Outages chart lists device types in network order: Internet, Router,
+  Switch, Access point, Server, Unknown (it was biggest first), in the legend, the stacks and the
+  lanes. Maps are still listed biggest first.
 
 ### Changed
 - The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
@@ -146,6 +221,35 @@ of commit subjects.
   as the map's right-click menu, each opening the device's web page in a new tab. In the device
   panel they follow Winbox, SSH and Trace, in the menu's order. The device page's SSH link to an
   IPv6 address now puts it in brackets, so it works.
+- The Availability page and a map's availability report now fill the window, like Outages, rather than
+  stopping at 1400px. Their name column has a fixed width, so long map or device names (a sub-map's
+  full path in the Separate view) are cut off with "…" (hover for the whole name) instead of
+  squeezing the charts.
+- The Availability page and a map's availability report now share one set of controls, laid out
+  the same way: range and a Clear button in the header; device-type chips and More filters, then
+  Sub-maps, Reboots, Hide 100% uptime and Sort in one row; the legend and notes above the table.
+  The range, device filter, Reboots and Hide 100% uptime carry between the two pages (opening a
+  map's report from the Availability page takes them along), and the report remembers its range.
+  The report gains the full device filter (in place of its type dropdown), a Reboots switch and a
+  breadcrumb back to the Availability page; its sub-maps are Off, Included (now the default) or
+  Grouped, which replaces the "By sub-map" sort. The Availability page can sort by most reboots,
+  and an opened map's devices follow the page's sort. Reboot dots sit along the top edge of every
+  strip on both pages.
+- A **6h** range on the Availability page, map availability reports and a device's Events tab
+  (5-minute slices).
+- The Outages page now uses the Availability pages' controls and layout: range pills, Clear and the
+  settings gear in the header; device-type chips and More filters, then All / Ongoing / Resolved,
+  short outages, Hide long-term down and Reboots in one row; the legend and notes above the chart.
+  The full device filter replaces the map, Include sub-maps and device-type dropdowns, and is shared
+  with the Availability pages (so is the Reboots switch); a saved map or type filter carries over.
+  With one map in the filter the chart still groups by its sub-maps. Ranges are 1h, 2h, 4h, 6h,
+  12h, 24h, 7d, 30d, 90d and 6mo: 1 week, 1 month and 3 months are now 7d, 30d and 90d, and the
+  2-week and 2-month ranges are gone (a saved one moves to the next longer range). The range, state
+  and device filter are in the URL. Reboots are green everywhere, as on the Availability pages
+  ("not seen down" is still said on hover and in the header), and on the Lanes view the dots sit on
+  each lane's top edge instead of in a band above it. On a phone the options move into a Filters
+  sheet. The outage API takes the same `scope` filter as the Availability API; the old range names
+  still work.
 
 ### Fixed
 - The high-utilisation alert now counts download on a link that has a port at one end only, such
@@ -157,6 +261,8 @@ of commit subjects.
   for good, including links to devices on other maps; with links selected (a click selects one, a
   box selection takes every link on the boxed cards) it deleted them. Now it always asks first,
   and keeps links unless told otherwise. In geographic mode it only hid cards until a reload.
+- Escape in a dialog closes just the dialog: one opened from a panel (such as the Outages
+  settings) used to close the panel behind it too.
 
 ## [2.3.0] - 2026-12-10
 

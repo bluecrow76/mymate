@@ -27,7 +27,8 @@ class MapAvailabilityApiTest extends TestCase
     private function device(Map $map, array $attrs = [], string $added = '2026-09-01 00:00:00'): Device
     {
         $d = Device::factory()->create($attrs);
-        $d->forceFill(['created_at' => Carbon::parse($added, 'UTC')])->saveQuietly();
+        // Added unmonitored: paused since it was added.
+        $d->forceFill(['created_at' => Carbon::parse($added, 'UTC'), 'paused_at' => $d->monitored ? null : Carbon::parse($added, 'UTC')])->saveQuietly();
         DeviceMapPosition::create(['device_id' => $d->id, 'map_id' => $map->id, 'x' => 0, 'y' => 0]);
 
         return $d;
@@ -255,5 +256,25 @@ class MapAvailabilityApiTest extends TestCase
         $map = Map::factory()->create();
         $this->getJson("/api/maps/{$map->id}/availability?range=1y")->assertStatus(422);
         $this->assertSame('7d', $this->report($map, '')['range']);
+    }
+
+    public function test_six_hours_has_five_minute_buckets(): void
+    {
+        $this->actingAsUser();
+        $map = Map::factory()->create();
+        $d = $this->device($map);
+        $this->outage($d, '2026-09-26 10:00:00', '2026-09-26 10:30:00');
+        $this->outage($d, '2026-09-26 05:00:00', '2026-09-26 05:30:00'); // before the 6h
+
+        $data = $this->report($map, 'range=6h');
+        $this->assertSame('6h', $data['range']);
+        $this->assertSame('2026-09-26T06:00:00Z', $data['from']);
+        $this->assertSame(72, $data['bucket_count']);
+
+        $row = self::row($data, $d);
+        $this->assertSame(1800, $row['down_s']);
+        $this->assertSame(1, $row['outage_count']);
+        // 5-minute buckets from 06:00: 10:00-10:30 is buckets 48 to 53
+        $this->assertSame([48, 49, 50, 51, 52, 53], array_column($row['buckets'], 0));
     }
 }
