@@ -341,10 +341,10 @@ of commit subjects.
   center and Other; existing sites keep their kind. The CSV import accepts a kind's name or key.
 
 ### Changed
-- The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
-  (Graphs, Tools), Monitoring (Alerts, Outages, Syslog) and Admin (Backups, Discovery, Import,
-  Upgrades, Settings). "Map" is now "Maps". On short screens the rows are tighter, and the phone
-  menu shows just the version in place of the map legend and server box.
+- The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map, Sites),
+  Analysis (Availability, Graphs, Smokeshow, Tools), Monitoring (Alerts, Outages, Syslog) and Admin
+  (Backups, Discovery, Import, Upgrades, Settings). "Map" is now "Maps". On short screens the rows are tighter,
+  and the phone menu shows just the version in place of the map legend and server box.
 - The device panel and the device page replace the Web button with HTTP and HTTPS, the same pair
   as the map's right-click menu, each opening the device's web page in a new tab. In the device
   panel they follow Winbox, SSH and Trace, in the menu's order. The device page's SSH link to an
@@ -392,8 +392,6 @@ of commit subjects.
   for good, including links to devices on other maps; with links selected (a click selects one, a
   box selection takes every link on the boxed cards) it deleted them. Now it always asks first,
   and keeps links unless told otherwise. In geographic mode it only hid cards until a reload.
-- Escape in a dialog closes just the dialog: one opened from a panel (such as the Outages
-  settings) used to close the panel behind it too.
 - Editing an alert policy no longer loses settings the form doesn't show. Saving an optical power
   policy, for example, reset it to Rx, below, -25 dBm.
 
