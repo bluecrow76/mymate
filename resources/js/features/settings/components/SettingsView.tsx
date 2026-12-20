@@ -8,6 +8,7 @@ import { useUpdateCheck } from '../api/updateCheck';
 import { useSystemStatus, type StatusLevel } from '../api/systemStatus';
 import { SensorsSection } from './SensorsSection';
 import { WallEmbedSection } from './WallEmbedSection';
+import { MapTilesSection } from './MapTilesSection';
 import { PausedDevicesSection } from './PausedDevicesSection';
 import { CmrControllerSection } from './CmrControllerSection';
 import { SoundsSection } from './SoundsSection';
@@ -2510,7 +2511,7 @@ const TABS: Tab[] = [
     { id: 'credentials', label: 'Credentials', icon: Key, adminOnly: true, render: () => <CredentialsSection /> },
     { id: 'sensors', label: 'Sensors', icon: Gauge, adminOnly: true, render: () => <SensorsSection /> },
     { id: 'graphs', label: 'Graphs', icon: ChartLine, adminOnly: true, render: () => <GraphDefaultsSection /> },
-    { id: 'geomap', label: 'Geo map', icon: GlobeHemisphereWest, adminOnly: true, render: () => <TwoCol><EngineSettings section="geomap" /><PausedDevicesSection /></TwoCol> },
+    { id: 'geomap', label: 'Geo map', icon: GlobeHemisphereWest, adminOnly: true, render: () => <TwoCol><EngineSettings section="geomap" /><MapTilesSection /><PausedDevicesSection /></TwoCol> },
     // Per-browser look-and-feel - every operator gets it, read-only included.
     { id: 'sounds', label: 'Sounds', icon: SpeakerHigh, render: () => <SoundsSection /> },
     { id: 'theme', label: 'Theme', icon: Palette, render: () => <TwoCol><MapGridSection /></TwoCol> },
