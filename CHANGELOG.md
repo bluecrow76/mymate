@@ -211,6 +211,18 @@ of commit subjects.
 - Coloured by type, the Outages chart lists device types in network order: Internet, Router,
   Switch, Access point, Server, Unknown (it was biggest first), in the legend, the stacks and the
   lanes. Maps are still listed biggest first.
+- Retention for resolved outages and alert events. `MYMATE_OUTAGES_RETENTION_DAYS` and
+  `MYMATE_ALERT_EVENTS_RETENTION_DAYS` set how many days to keep them, pruned daily; both default
+  to 0, which keeps everything, so upgrading deletes nothing. Open outages and active alerts are
+  never removed, and each device keeps its latest outage. Settings › Engine shows both values
+  read-only, with a warning when outage retention is shorter than map playback (the hourly
+  history), since playback would then show devices as up during deleted outages.
+- `php artisan mymate:outages:prune-resolved` and `mymate:alerts:prune-resolved` to prune by hand.
+  `--days` or `--before=YYYY-MM-DD` sets the cutoff; outages can be narrowed by `--device`,
+  `--device-type`, `--map` (with `--include-submaps`), `--shorter-than=60s` and `--cause`
+  (`none` for no cause), and alert events by `--alert-type`, `--policy` and `--device`. `--dry-run`
+  shows what would go, broken down by device and type; a manual run asks before deleting unless
+  `--force`, and every run logs what it deleted.
 
 ### Changed
 - The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map), Analysis
