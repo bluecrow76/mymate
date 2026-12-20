@@ -13,6 +13,7 @@ import { useMapChannel } from '../../topology/hooks/useMapChannel';
 import { useMapConfig } from '../api/geo';
 import { usePlayback } from '../hooks/usePlayback';
 import { PlaybackBadge, PlaybackBar } from './PlaybackBar';
+import { MapAvailabilityButton } from '../../maps/components/MapAvailabilityButton';
 import { selectDevice, setInspectorOpen, useActiveMapId, useSelectedDeviceId } from '../../../lib/shellStore';
 import { CanvasMenu, type CanvasMenuItem } from '../../topology/components/CanvasMenu';
 import { DeleteSelectionDialog, type DeletePlan } from '../../topology/components/DeleteSelectionDialog';
@@ -240,6 +241,7 @@ function GeoFlowInner() {
                 topLeft={
                     <>
                         <MapSwitcher />
+                        <MapAvailabilityButton />
                         <PlaybackBadge pb={pb} />
                     </>
                 }
