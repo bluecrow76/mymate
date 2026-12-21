@@ -638,7 +638,7 @@ export function useDashboardCycleS(): number {
 }
 
 /** Views whose page state lives in the query, kept when the start-up URL is tidied. */
-const KEEPS_QUERY: ReadonlySet<View> = new Set<View>(['graphs', 'smokeshow', 'availability', 'outages']);
+const KEEPS_QUERY: ReadonlySet<View> = new Set<View>(['graphs', 'smokeshow', 'availability', 'outages', 'alerts']);
 
 // Keep the store in sync with browser Back/Forward, and normalise the initial URL.
 // Registered at module scope (runs once on import) - not a React effect, so StrictMode
@@ -648,7 +648,8 @@ if (typeof window !== 'undefined') {
     // The device page's own path + query (ids, tab, graph range) is the page, keep it as is.
     // The map view keeps the map it opened on (useMapRoute adds the name once maps load).
     // The Graphs page keeps its query too (?graph=, ?range=, ?end=), so a shared link opens that view,
-    // and so do the Availability and Outages pages (?range=, ?state=, ?scope=, ?view=, ...).
+    // and so do the Availability and Outages pages (?range=, ?state=, ?scope=, ?view=, ...)
+    // and the Alerts page (?tab=templates).
     // A map's availability report keeps its path and query (/maps/{id}-{slug}/availability?range=):
     // the path names the map, so rewriting it to the view's bare /maps lost the report on a reload.
     // A public wallboard's /wall/{token} URL is its login, so it's never rewritten.
