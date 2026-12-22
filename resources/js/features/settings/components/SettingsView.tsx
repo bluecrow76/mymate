@@ -14,6 +14,7 @@ import { CmrControllerSection } from './CmrControllerSection';
 import { SoundsSection } from './SoundsSection';
 import { RetentionSection } from './RetentionSection';
 import { SiteKindsSection } from './SiteKindsSection';
+import { PollingLoadSection } from './PollingLoadSection';
 import { useCredentials, useSaveCredential, useDeleteCredential, type CredentialInput } from '../api/credentials';
 import { useMailSettings, useUpdateMailSettings, useTestMail, type MailSettingsInput } from '../api/mailSettings';
 import { useSsoSettings, useTestSso, useUpdateSsoSettings, type SsoSettingsInput, type SsoTestResult } from '../api/ssoSettings';
@@ -2506,7 +2507,7 @@ interface Tab {
 const TABS: Tab[] = [
     { id: 'account', label: 'Account', icon: LockKey, render: () => <TwoCol><AccountSection /><PasskeysSection /><ApiKeysSection /></TwoCol> },
     { id: 'security', label: 'Security', icon: ShieldCheck, adminOnly: true, render: () => <TwoCol><SecuritySection /><SsoSection /><WallEmbedSection /></TwoCol> },
-    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <TwoCol><EngineSettings /><RetentionSection /></TwoCol> },
+    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <TwoCol><EngineSettings /><RetentionSection /><PollingLoadSection /></TwoCol> },
     { id: 'mail', label: 'Mail', icon: Envelope, adminOnly: true, render: () => <MailServerSection /> },
     { id: 'backups', label: 'Backups', icon: FloppyDisk, adminOnly: true, render: () => <BackupEngineSection /> },
     { id: 'cmr', label: 'CMR', icon: PlugsConnected, adminOnly: true, render: () => <CmrControllerSection /> },

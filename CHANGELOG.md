@@ -14,6 +14,13 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- **Polling load** in Settings > Engine (read-only): the poll and discovery workers running against
+  their limit, jobs waiting and the estimated wait; the shards and how many devices each holds;
+  and, for interface and device-metric polls, recent batch times against the poll interval and how
+  many batches were skipped in the last hour because their shard was still busy. It says when
+  `MYMATE_POLL_PROCESSES` or `MYMATE_POLL_SHARDS` need raising.
+- `MYMATE_POLL_PROCESSES` and `MYMATE_DISCOVER_PROCESSES` set how many Horizon workers polling and
+  discovery may use (20 and 4 in production). The poll worker limit was fixed at 20 before.
 - Better alert emails. An Email transport now has a **Format**: *Rich* (HTML with the device's site,
   parent, maps, links and the dependents it's holding back, plus a plain-text copy), *Plain text*,
   or *Short* (one line, for email-to-SMS gateways, with a length limit and an optional empty
@@ -369,6 +376,15 @@ of commit subjects.
   center and Other; existing sites keep their kind. The CSV import accepts a kind's name or key.
 
 ### Changed
+- Interface re-discovery is spread across the discover interval instead of running for every
+  device at once, and it runs, with the neighbour and MAC table reads that follow it, on its own
+  `discover` queue and workers. Before, every 10 minutes the whole fleet's discovery held the poll
+  queue up for a minute or two, and every device missed its polls: the regular gaps in short-range
+  graphs. **Restart Horizon after upgrading** so the new discovery workers start; until then
+  discovery jobs wait in their queue.
+- Port, device metric, CPU, storage and sensor samples are stamped with when each device was read,
+  not when its batch started, so a device's samples are evenly spaced and a gap on a graph is a
+  poll that really was missed.
 - The main menu is in labelled sections: Network (Dashboard, Devices, Maps, Geo map, Sites),
   Analysis (Availability, Graphs, Smokeshow, Tools), Monitoring (Alerts, Outages, Syslog) and Admin
   (Backups, Discovery, Import, Upgrades, Settings). "Map" is now "Maps". On short screens the rows are tighter,
@@ -411,6 +427,9 @@ of commit subjects.
   sorts first on the left.
 
 ### Fixed
+- A device that reports a packet counter too large to be real no longer fails every poll with a
+  `TypeError` and goes without port data (seen on UniFi U7-LR access points). The bad counter is
+  ignored and the rest of the device polls normally.
 - Device and port graphs over the last hour (or any short zoom) are drawn again. They were blank,
   with only the legend filled in, because samples arrive less often than the chart's 10 second
   buckets and the line broke at every empty one. A missed poll or an outage still shows as a gap,
