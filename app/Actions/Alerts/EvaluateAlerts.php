@@ -23,6 +23,7 @@ use App\Support\Upstreams;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -54,11 +55,21 @@ class EvaluateAlerts
      */
     private ?array $scopeExcept = null;
 
+    /**
+     * Paused devices, id => label. Nothing checks them, so their status and readings are frozen at
+     * whatever they were: no alert is raised from those, and a paused device that reads "down"
+     * doesn't hold back the devices behind it.
+     *
+     * @var array<int, string>
+     */
+    private array $paused = [];
+
     public function __construct(private SendAlert $sender) {}
 
     public function __invoke(): void
     {
         $guard = new MaintenanceGuard;
+        $this->paused = self::pausedDevices();
         $policies = AlertPolicy::where('enabled', true)->with('transports')->get();
 
         // Resolve each policy's targeting once (a map scope hits the DB); reconcile() reuses it.
@@ -136,6 +147,7 @@ class EvaluateAlerts
         if ($suppressDeviceIds !== []) {
             $active = $this->dropClaimedDevices($active, $suppressDeviceIds);
         }
+        $active = array_filter($active, fn (string $key) => $this->pausedDeviceId($key) === null, ARRAY_FILTER_USE_KEY);
         // Sustained-duration gate: a
         // breach must hold for this many minutes before it fires, AND a recovery must hold
         // for the same window before it resolves+notifies. 0 (default) = instant both ways -
@@ -157,6 +169,7 @@ class EvaluateAlerts
         // recovery window before it's treated as a real recovery.
         $open = AlertEvent::withShadow()->where('alert_policy_id', $policy->id)
             ->whereIn('status', ['pending', 'firing', 'resolving'])->get()->keyBy('dedupe_key');
+        $this->closePaused($policy, $open, $guard, $notifyRecovery);
 
         // An alert grouped under a bigger one upstream (connection_health) is recorded and linked
         // to it, but not sent on its own: the root alert speaks for it. Roots are handled first so
@@ -565,6 +578,63 @@ class EvaluateAlerts
         return $active;
     }
 
+    /** @return array<int, string> id => label */
+    private static function pausedDevices(): array
+    {
+        // A demo install's devices are unmonitored on purpose, and still count as live.
+        if (Device::countsAsLive(false)) {
+            return [];
+        }
+
+        return Device::query()->toBase()->where('monitored', false)->get(['id', 'name', 'mgmt_ip'])
+            ->mapWithKeys(fn ($d) => [(int) $d->id => self::label($d->name, $d->mgmt_ip)])->all();
+    }
+
+    /** The paused device a dedupe key is about (itself, or a port or service probe on it), or null. */
+    private function pausedDeviceId(string $key): ?int
+    {
+        if ($this->paused === [] || preg_match('/^device:(\d+)/', $key, $m) !== 1) {
+            return null;
+        }
+
+        return isset($this->paused[(int) $m[1]]) ? (int) $m[1] : null;
+    }
+
+    /**
+     * Close the open alerts of devices that have been paused, and say so in one message for the
+     * lot: pausing a whole site is one thing that happened, not one recovery per device. An alert
+     * that never fired is dropped quietly, and one under maintenance waits for the window to end.
+     *
+     * @param  Collection<string, AlertEvent>  $open  the policy's open events; the closed ones are taken out
+     */
+    private function closePaused(AlertPolicy $policy, Collection $open, MaintenanceGuard $guard, bool $notify): void
+    {
+        $closed = [];
+        $labels = [];
+        foreach ($open->all() as $key => $event) {
+            $id = $this->pausedDeviceId($key);
+            if ($id === null || $this->coveredByMaintenance($key, $guard)) {
+                continue;
+            }
+            $open->forget($key);
+            if ($event->status === 'pending') {
+                $event->delete();
+
+                continue;
+            }
+            $event->update(['status' => 'resolved', 'resolved_at' => now()]);
+            // On trial, or only ever listed under an upstream alert: nobody was told it opened.
+            if ($event->shadow || ! self::wasSentAlone($event)) {
+                continue;
+            }
+            $closed[] = $event;
+            $labels[$id] = $this->paused[$id];
+        }
+        if ($notify && $closed !== []) {
+            $this->sender->sendPaused($policy, $closed, array_values($labels));
+        }
+    }
+
     /** A device label carrying its management IP alongside the hostname (GitHub #32): "name
      *  (1.2.3.4)" when an IP is known, else just the name. */
     private static function label(?string $name, ?string $ip): string
@@ -613,6 +683,8 @@ class EvaluateAlerts
      * but ancestor status is still read fleet-wide so an out-of-scope down parent still
      * suppresses an in-scope child.
      *
+     * Paused devices count as neither up nor down (see $paused).
+     *
      * @param  array<int>|null  $scope
      * @return array<string, string>
      */
@@ -630,7 +702,7 @@ class EvaluateAlerts
         /** @var array<int, int|null> $parentById */
         $parentById = [];
         foreach ($devices as $d) {
-            $statusById[$d->id] = $d->status;
+            $statusById[$d->id] = isset($this->paused[$d->id]) ? DeviceStatus::Unknown : $d->status;
             $parentById[$d->id] = $d->parent_device_id;
         }
 
