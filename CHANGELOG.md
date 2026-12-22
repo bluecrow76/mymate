@@ -411,6 +411,10 @@ of commit subjects.
   sorts first on the left.
 
 ### Fixed
+- Device and port graphs over the last hour (or any short zoom) are drawn again. They were blank,
+  with only the legend filled in, because samples arrive less often than the chart's 10 second
+  buckets and the line broke at every empty one. A missed poll or an outage still shows as a gap,
+  and hovering reads the nearest sample. The Graphs page already worked this way.
 - The high-utilisation alert now counts download on a link that has a port at one end only, such
   as a router to a Starlink or ISP device. Before, only the router's upload was counted, so a
   saturated download never raised an alert. The map already showed these links correctly.
