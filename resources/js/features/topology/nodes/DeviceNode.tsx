@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { BellSlash } from '@phosphor-icons/react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { DeviceStatus, DeviceType, FaceSensorReading, TileMetric } from '../../../types';
 import { StatusDot } from '../../../components/StatusDot';
@@ -26,6 +27,7 @@ export type DeviceNodeData = {
     loss_pct: number | null;
     latency_good_ms: number | null; // <= good -> green, >= bad -> red, between -> amber
     latency_bad_ms: number | null;
+    alerts_suppressed?: boolean; // still monitored, repeat alerts not sent: a crossed-out bell
     faceSensors?: FaceSensorReading[]; // custom SNMP readings shown as labels on the card (GitHub #40)
     // Polling is off, so `status` and the readings are frozen: the card is dimmed, never red, and
     // shows when it was paused in place of the load bar. Older servers leave these out.
@@ -197,6 +199,11 @@ export const DeviceNode = memo(function DeviceNode({ id, data, selected }: NodeP
                         <div className="mm-node-label truncate text-sm font-semibold text-white/90">{d.label}</div>
                         <div className="mm-node-ip truncate text-[11px] tabular-nums text-white/40">{d.mgmt_ip ?? <span className="italic">static object</span>}</div>
                     </div>
+                    {d.alerts_suppressed && (
+                        <span title="Alerts suppressed" aria-label="Alerts suppressed" role="img" className="shrink-0 self-start text-amber-300">
+                            <BellSlash weight="fill" className="h-3.5 w-3.5" />
+                        </span>
+                    )}
                     <StatusDot status={d.status} paused={paused} pausedAt={d.paused_at} className="mt-0.5 self-start" />
                 </div>
 

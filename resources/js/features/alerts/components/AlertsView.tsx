@@ -3,6 +3,8 @@ import { Bell, ChartLine, Eye, EyeSlash, Plus, PencilSimple, Trash, PaperPlaneTi
 import { ConfirmDialog } from '../../../components/Dialog';
 import { ScopeEditor } from '../../../components/ScopeEditor';
 import { ScopeChips } from '../../../components/ScopeChips';
+import { SuppressedAlertsCard } from './SuppressedAlertsCard';
+import { SuppressionView } from './SuppressionView';
 import { InterfaceFilterEditor, interfaceFilterSummary } from './InterfaceFilterEditor';
 import { SyslogRuleFields, syslogRuleSummary } from './SyslogRuleFields';
 import { useAlertPolicies, useSaveAlertPolicy, useDeleteAlertPolicy, type AlertPolicyInput } from '../api/alertPolicies';
@@ -1247,15 +1249,19 @@ function SlowDevices({ enabled }: { enabled: boolean }) {
     );
 }
 
-type AlertsTab = 'alerts' | 'templates';
+type AlertsTab = 'alerts' | 'suppression' | 'templates';
+const TAB_LABELS: Record<AlertsTab, string> = { alerts: 'Alerts', suppression: 'Suppression', templates: 'Templates' };
 
-/** The page's tab, kept in the URL (?tab=templates) so a link or a reload opens it. */
+/** The page's tab, kept in the URL (?tab=suppression) so a link or a reload opens it. */
 function useAlertsTab(): [AlertsTab, (t: AlertsTab) => void] {
-    const read = (): AlertsTab => (new URLSearchParams(window.location.search).get('tab') === 'templates' ? 'templates' : 'alerts');
+    const read = (): AlertsTab => {
+        const t = new URLSearchParams(window.location.search).get('tab');
+        return t === 'suppression' || t === 'templates' ? t : 'alerts';
+    };
     const [tab, setTab] = useState<AlertsTab>(read);
     const change = (t: AlertsTab) => {
         setTab(t);
-        window.history.replaceState(window.history.state, '', t === 'templates' ? `${window.location.pathname}?tab=templates` : window.location.pathname);
+        window.history.replaceState(window.history.state, '', t === 'alerts' ? window.location.pathname : `${window.location.pathname}?tab=${t}`);
     };
     return [tab, change];
 }
@@ -1263,7 +1269,7 @@ function useAlertsTab(): [AlertsTab, (t: AlertsTab) => void] {
 function AlertsTabs({ tab, onChange }: { tab: AlertsTab; onChange: (t: AlertsTab) => void }) {
     return (
         <div role="tablist" className="ml-auto flex gap-1">
-            {(['alerts', 'templates'] as AlertsTab[]).map((t) => (
+            {(['alerts', 'suppression', 'templates'] as AlertsTab[]).map((t) => (
                 <button
                     key={t}
                     role="tab"
@@ -1273,7 +1279,7 @@ function AlertsTabs({ tab, onChange }: { tab: AlertsTab; onChange: (t: AlertsTab
                         tab === t ? 'bg-emerald-500/10 text-emerald-300 ring-emerald-400/25' : 'text-white/50 ring-white/10 hover:text-white/85'
                     }`}
                 >
-                    {t === 'alerts' ? 'Alerts' : 'Templates'}
+                    {TAB_LABELS[t]}
                 </button>
             ))}
         </div>
@@ -1282,6 +1288,7 @@ function AlertsTabs({ tab, onChange }: { tab: AlertsTab; onChange: (t: AlertsTab
 
 export function AlertsView() {
     const [tab, setTab] = useAlertsTab();
+    if (tab === 'suppression') return <SuppressionPage tab={tab} onTab={setTab} />;
     return tab === 'templates' ? <AlertTemplatesPage tab={tab} onTab={setTab} /> : <AlertsMain tab={tab} onTab={setTab} />;
 }
 
@@ -1301,6 +1308,27 @@ function AlertTemplatesPage({ tab, onTab }: { tab: AlertsTab; onTab: (t: AlertsT
                     <AlertsTabs tab={tab} onChange={onTab} />
                 </header>
                 <TemplatesView isAdmin={isAdmin} />
+            </div>
+        </div>
+    );
+}
+
+function SuppressionPage({ tab, onTab }: { tab: AlertsTab; onTab: (t: AlertsTab) => void }) {
+    const isAdmin = useIsAdmin();
+    return (
+        <div className="h-full overflow-y-auto p-6 lg:p-8">
+            <div className="animate-rise mx-auto max-w-2xl space-y-6">
+                <header className="flex items-center gap-3">
+                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-400/20">
+                        <Bell weight="light" className="h-5 w-5" />
+                    </span>
+                    <div>
+                        <h1 className="text-base font-bold tracking-tight text-white">Alerts</h1>
+                        <p className="text-xs text-white/40">Policies, transports &amp; recent alert events</p>
+                    </div>
+                    <AlertsTabs tab={tab} onChange={onTab} />
+                </header>
+                <SuppressionView isAdmin={isAdmin} />
             </div>
         </div>
     );
@@ -1385,6 +1413,8 @@ function AlertsMain({ tab, onTab }: { tab: AlertsTab; onTab: (t: AlertsTab) => v
                         </div>
                     )}
                 </section>
+
+                <SuppressedAlertsCard className={card} onDetails={() => onTab('suppression')} />
 
                 {onTrial && <TrialEvents events={trialEvents} />}
 

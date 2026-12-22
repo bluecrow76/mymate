@@ -14,6 +14,13 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
+  its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
+  recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new
+  Alerts → Suppression tab, or tick them on the Devices page and choose Suppress alerts. Every entry
+  needs a reason and an end time. A device that stays down for 15 minutes is still reported (adjustable,
+  and optional per device), and when suppression ends you get one message with whatever is still wrong. A
+  crossed-out bell marks these devices on the maps, and their device page says why they're quiet.
 - **Polling load** in Settings > Engine (read-only): the poll and discovery workers running against
   their limit, jobs waiting and the estimated wait; the shards and how many devices each holds;
   and, for interface and device-metric polls, recent batch times against the poll interval and how

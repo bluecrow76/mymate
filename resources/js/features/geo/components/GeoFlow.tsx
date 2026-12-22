@@ -1,3 +1,4 @@
+import { alertsSuppressed } from '../../../lib/alertSuppression';
 import { displayName } from '../../../lib/deviceName';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { ReactFlow, useReactFlow, useNodesState, useEdgesState, type Connection, type Node, type Edge } from '@xyflow/react';
@@ -28,6 +29,7 @@ function deviceData(d: Device) {
         util: null, load: null, cpu: d.cpu_pct, mem: d.mem_used_pct, temp: d.temp_c,
         rtt_ms: d.rtt_ms, loss_pct: d.loss_pct, latency_good_ms: d.latency_good_ms, latency_bad_ms: d.latency_bad_ms,
         paused: d.paused ?? false, paused_at: d.paused_at ?? null,
+        alerts_suppressed: alertsSuppressed(d),
     };
 }
 
