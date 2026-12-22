@@ -26,7 +26,8 @@ of commit subjects.
   and everyone that policy notifies is told once, even if several policies see it. It comes off after
   2 hours without a drop. One that never settles is reported again every 24 hours (both adjustable).
   An outage of 15 minutes is still reported. An entry an admin made is never changed, and a device an
-  admin takes off the list stays off until that flapping spell is over.
+  admin takes off the list stays off until that flapping spell is over. The Alerts page says whether
+  it's on, and warns when no connection health policy is active to trigger it.
 - **Polling load** in Settings > Engine (read-only): the poll and discovery workers running against
   their limit, jobs waiting and the estimated wait; the shards and how many devices each holds;
   and, for interface and device-metric polls, recent batch times against the poll interval and how
