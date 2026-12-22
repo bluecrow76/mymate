@@ -1,3 +1,4 @@
+import { alertsSuppressed } from '../../../lib/alertSuppression';
 import { displayName } from '../../../lib/deviceName';
 import { useEffect, useMemo } from 'react';
 import {
@@ -92,6 +93,7 @@ export function WallCanvas() {
                 latency_bad_ms: d.latency_bad_ms,
                 paused: d.paused ?? false,
                 paused_at: d.paused_at ?? null,
+                alerts_suppressed: alertsSuppressed(d),
             },
         }));
         // Overview child-map nodes (display only - no detach, no navigation off the shared map).
