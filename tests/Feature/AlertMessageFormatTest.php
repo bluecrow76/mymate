@@ -346,6 +346,12 @@ class AlertMessageFormatTest extends TestCase
         $other->update(['status' => DeviceStatus::Down]);
         $this->assertSame(['ap', 'child', 'sw', 'two-ways'], $names());
 
+        // Paused, r2's last "down" says nothing about the way up through it.
+        $other->update(['monitored' => false]);
+        $this->assertSame(['ap', 'child', 'sw'], $names());
+        $other->update(['monitored' => true]);
+        $other->update(['status' => DeviceStatus::Down]);
+
         // The recovery lists the same devices, though the router is up again by then.
         $router->update(['status' => DeviceStatus::Up]);
         $this->assertSame(['ap', 'child', 'sw', 'two-ways'], $names(true));
