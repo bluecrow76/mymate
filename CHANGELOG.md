@@ -89,6 +89,11 @@ of commit subjects.
 - A device that reports a packet counter too large to be real no longer fails every poll with a
   `TypeError` and goes without port data (seen on UniFi U7-LR access points). The bad counter is
   ignored and the rest of the device polls normally.
+### Fixed
+- UniFi switches: MAC addresses on some VLANs were missing from the switch's MAC table, so link
+  suggestions couldn't place the devices behind them. These switches leave whole VLANs out when
+  their per-VLAN table is read; My Mate now reads their plain table, which is complete but doesn't
+  say which VLAN a MAC is on. Devices behind a remote agent get this once the agent is upgraded.
 
 ## [2.3.0] - 2026-12-10
 
