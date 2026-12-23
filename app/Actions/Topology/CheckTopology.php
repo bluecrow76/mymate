@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Actions\Topology;
+
+use App\Enums\PollMethod;
+use App\Models\Device;
+use App\Services\Topology\TopologyCheck;
+use App\Support\SiteGroups;
+use App\Support\Upstreams;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Runs the topology check (TopologyCheck) for a site, a map, everything below a device, or the
+ * whole fleet, from tables discovery already keeps: fdb_entries, arp_entries and
+ * neighbor_sightings. It polls nothing and changes nothing, except record() which counts reads.
+ *
+ * Devices are checked with the rest of their site, whatever was asked for: what's on a map is only
+ * a part of the network that says where its devices are.
+ */
+class CheckTopology
+{
+    private ?SiteGroups $groups = null;
+
+    private ?Upstreams $upstreams = null;
+
+    /** @var ?array<string, list<int>> */
+    private ?array $members = null;
+
+    /** @var ?Collection<int, object> */
+    private ?Collection $devices = null;
+
+    /**
+     * The check for the given devices, and nothing else in the answer.
+     *
+     * @param  list<int>  $ids
+     * @return array<string, mixed>
+     */
+    public function forDevices(array $ids): array
+    {
+        $want = array_flip($ids);
+
+        return $this->combine($ids, fn (array $rows) => array_filter($rows, fn (array $r) => isset($want[$r['id']])));
+    }
+
+    /**
+     * The check for a device and everything below it, by what's recorded or by what was found.
+     *
+     * @return array<string, mixed>
+     */
+    public function below(int $root): array
+    {
+        $children = [];
+        foreach ($this->devices()->keys() as $id) {
+            foreach ($this->upstreams()->of((int) $id) as $up) {
+                $children[$up][] = (int) $id;
+            }
+        }
+        $recorded = self::reach($root, $children);
+
+        return $this->combine(array_keys($recorded), function (array $rows) use ($root, $recorded) {
+            $found = [];
+            foreach ($rows as $r) {
+                if ($r['tree_parent_id'] !== null) {
+                    $found[$r['tree_parent_id']][] = $r['id'];
+                }
+            }
+            $keep = $recorded + self::reach($root, $found);
+
+            return array_filter($rows, fn (array $r) => isset($keep[$r['id']]));
+        });
+    }
+
+    /** @return array<int, array{result: string, read_at: ?string}> every device's result, for the lists of sites and maps */
+    public function resultsByDevice(): array
+    {
+        $out = [];
+        foreach ($this->members() as $key => $ids) {
+            $check = $this->group($key)->run();
+            foreach ($check['devices'] as $r) {
+                $out[$r['id']] = ['result' => $r['result'], 'read_at' => $check['read_to']];
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Check every group and count how many reads in a row put each device in the same place.
+     * Reading the same tables twice counts once.
+     *
+     * @return array<int, array{result: string, read_at: ?string}> device => its result
+     */
+    public function record(): array
+    {
+        $before = DB::table('topology_reads')->get()->keyBy('device_id');
+        $rows = [];
+        foreach (array_keys($this->members()) as $key) {
+            $check = $this->group($key);
+            $check->run();
+            foreach ($check->signatures() as $id => $s) {
+                $was = $before[$id] ?? null;
+                $same = $was !== null && $was->signature === $s['signature'];
+                $newer = $was === null || Carbon::parse($s['at'])->gt(Carbon::parse($was->last_seen_at));
+                if ($was !== null && ! $newer) {
+                    continue;
+                }
+                $rows[] = [
+                    'device_id' => $id,
+                    'signature' => $s['signature'],
+                    'reads' => $same ? min(1000, $was->reads + 1) : 1,
+                    'first_seen_at' => $same ? $was->first_seen_at : $s['at'],
+                    'last_seen_at' => $s['at'],
+                ];
+            }
+        }
+        foreach (array_chunk($rows, 1000) as $chunk) {
+            DB::table('topology_reads')->upsert($chunk, ['device_id'], ['signature', 'reads', 'first_seen_at', 'last_seen_at']);
+        }
+
+        return $this->resultsByDevice();
+    }
+
+    /** How old a MAC table may be and still count: as in SuggestHostLinks. */
+    private static function since(): Carbon
+    {
+        $passes = 3 * (int) config('mymate.poll.discover_interval', 600);
+
+        return now()->subSeconds(max(3600, $passes + max(0, (int) config('mymate.neighbors.slow_interval', 3600))));
+    }
+
+    /**
+     * @param  list<int>  $ids  the devices whose groups to check
+     * @param  callable(list<array<string, mixed>>): array<int, array<string, mixed>>  $filter
+     * @return array<string, mixed>
+     */
+    private function combine(array $ids, callable $filter): array
+    {
+        $keys = [];
+        foreach ($ids as $id) {
+            if (($key = $this->groups()->of($id)) !== null) {
+                $keys[$key] = true;
+            }
+        }
+        $rows = [];
+        $limits = [];
+        $from = $to = null;
+        foreach (array_keys($keys) as $key) {
+            $check = $this->group((string) $key)->run();
+            $kept = array_values($filter($check['devices']));
+            $here = array_flip(array_column($kept, 'id'));
+            // A limit about one switch only matters where that switch, or something on it, is shown.
+            foreach ($check['limits'] as $l) {
+                if ($l['device'] === null || isset($here[$l['device']['id']]) || in_array($l['device']['id'], array_column($kept, 'tree_parent_id'), true)) {
+                    $limits[] = $l;
+                }
+            }
+            array_push($rows, ...$kept);
+            if ($check['read_from'] !== null) {
+                $from = $from === null ? $check['read_from'] : min($from, $check['read_from']);
+                $to = $to === null ? $check['read_to'] : max($to, $check['read_to']);
+            }
+        }
+
+        $iso = fn (?string $t) => $t !== null ? Carbon::parse($t)->toIso8601String() : null;
+        $counts = array_fill_keys([TopologyCheck::TOP, TopologyCheck::VERIFIED, TopologyCheck::WRONG, TopologyCheck::INCOMPLETE, TopologyCheck::UNVERIFIED], 0);
+        foreach ($rows as &$r) {
+            $counts[$r['result']]++;
+            $r['evidence'] = array_map(fn (array $e) => [...$e, 'at' => $iso($e['at'])], $r['evidence']);
+        }
+        unset($r);
+
+        return ['devices' => $rows, 'limits' => $limits, 'counts' => $counts, 'read_from' => $iso($from), 'read_to' => $iso($to)];
+    }
+
+    private function group(string $key): TopologyCheck
+    {
+        $ids = $this->members()[$key] ?? [];
+        $devices = [];
+        foreach ($ids as $id) {
+            $devices[$id] = $this->device($id, $key);
+        }
+
+        $links = DB::table('links')->where(fn ($q) => $q->whereIn('a_device_id', $ids)->orWhereIn('b_device_id', $ids))
+            ->orderBy('id')->get(['id', 'a_device_id', 'a_interface_id', 'b_device_id', 'b_interface_id']);
+        // Parents and link ends in other groups are named too, so they can be shown.
+        $outside = $links->flatMap(fn ($l) => [$l->a_device_id, $l->b_device_id])
+            ->merge(array_filter(array_map(fn (object $d) => $d->parent_id, $devices)))->unique();
+        foreach ($outside as $id) {
+            $id = (int) $id;
+            if (! isset($devices[$id]) && isset($this->devices()[$id])) {
+                $devices[$id] = $this->device($id, $this->groups()->of($id) ?? '');
+            }
+        }
+
+        $since = self::since();
+        $all = array_keys($devices);
+
+        return new TopologyCheck(
+            devices: $devices,
+            group: $key,
+            fdb: DB::table('fdb_entries')->whereIn('device_id', $ids)->where('seen_at', '>=', $since)->get(['device_id', 'interface_id', 'mac', 'seen_at']),
+            arp: DB::table('arp_entries')->whereIn('device_id', $ids)->where('seen_at', '>=', $since)->get(['device_id', 'ip', 'mac']),
+            ports: DB::table('interfaces')->whereIn('device_id', $all)->get(['id', 'device_id', 'if_index', 'name', 'description', 'oper_status'])->keyBy('id')->all(),
+            links: $links,
+            // Only what the latest read reported: an unplugged cable's row stays behind as history.
+            neighbors: DB::table('neighbor_sightings as n')->join('devices as d', 'd.id', '=', 'n.device_id')
+                ->whereIn('n.device_id', $ids)->whereNotNull('n.remote_device_id')->where('n.protocol', 'lldp')
+                ->where('n.last_seen_at', '>=', $since)->whereColumn('n.last_seen_at', '>=', 'd.neighbors_read_at')
+                ->orderBy('n.id')
+                ->get(['n.device_id', 'n.interface_id', 'n.remote_device_id', 'n.remote_ports', 'n.last_seen_at as seen_at']),
+            reads: DB::table('topology_reads')->whereIn('device_id', $ids)->get(['device_id', 'signature', 'reads'])->keyBy('device_id')->all(),
+        );
+    }
+
+    private function device(int $id, string $group): object
+    {
+        $d = $this->devices()[$id];
+
+        return (object) [
+            'id' => $id,
+            'name' => $d->alias ?: $d->name,
+            'type' => (string) $d->device_type,
+            'status' => (string) $d->status,
+            'paused' => ! $d->monitored,
+            'polled' => $d->agent_id !== null || $d->poll_method !== PollMethod::None->value,
+            'ip' => $d->mgmt_ip,
+            'parent_id' => $d->parent_device_id !== null ? (int) $d->parent_device_id : null,
+            'chassis' => $d->lldp_chassis_id,
+            'group' => $group,
+        ];
+    }
+
+    /**
+     * @param  array<int, list<int>>  $children
+     * @return array<int, true> the root and everything below it
+     */
+    private static function reach(int $root, array $children): array
+    {
+        $seen = [$root => true];
+        $queue = [$root];
+        for ($i = 0; $i < count($queue); $i++) {
+            foreach ($children[$queue[$i]] ?? [] as $c) {
+                if (! isset($seen[$c])) {
+                    $seen[$c] = true;
+                    $queue[] = $c;
+                }
+            }
+        }
+
+        return $seen;
+    }
+
+    private function upstreams(): Upstreams
+    {
+        return $this->upstreams ??= Upstreams::build();
+    }
+
+    private function groups(): SiteGroups
+    {
+        return $this->groups ??= SiteGroups::build($this->upstreams());
+    }
+
+    /** @return array<string, list<int>> */
+    private function members(): array
+    {
+        return $this->members ??= $this->groups()->members();
+    }
+
+    /** @return Collection<int, object> */
+    private function devices(): Collection
+    {
+        return $this->devices ??= Device::withoutGlobalScopes()->toBase()
+            ->get(['id', 'name', 'alias', 'mgmt_ip', 'device_type', 'status', 'monitored', 'poll_method', 'agent_id', 'parent_device_id', 'lldp_chassis_id'])->keyBy('id');
+    }
+}

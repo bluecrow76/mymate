@@ -58,6 +58,7 @@ use App\Http\Controllers\Api\SyslogController;
 use App\Http\Controllers\Api\SystemStatusController;
 use App\Http\Controllers\Api\Tools\LookingGlassController;
 use App\Http\Controllers\Api\Tools\ToolsController;
+use App\Http\Controllers\Api\TopologyController;
 use App\Http\Controllers\Api\TraceController;
 use App\Http\Controllers\Api\UpdateCheckController;
 use App\Http\Controllers\Api\UserController;
@@ -544,6 +545,9 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     Route::post('sites/{site}/devices', [SiteController::class, 'addDevices'])->name('sites.devices.add');
     Route::post('sites/{site}/devices/remove', [SiteController::class, 'removeDevices'])->name('sites.devices.remove');
     Route::get('sites/{site}/candidates', [SiteController::class, 'candidates'])->name('sites.candidates');
+    // The Topologies page: recorded parents and links checked against what the network reports.
+    Route::get('topologies', [TopologyController::class, 'index'])->name('topologies.index');
+    Route::get('topologies/check', [TopologyController::class, 'show'])->name('topologies.check');
     // Sites to create from the groupings SiteGroups makes (admin-only, reads too).
     Route::get('site-suggestions', [SiteSuggestionController::class, 'index'])->name('site-suggestions.index');
     Route::post('site-suggestions/apply', [SiteSuggestionController::class, 'apply'])->name('site-suggestions.apply');

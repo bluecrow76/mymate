@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { ArrowLeft, ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
+import { navigateTo } from '../../../lib/shellStore';
+import { relativeTime } from '../../../lib/relativeTime';
+import { setQuery } from '../../device-page/lib/location';
+import { quietBtn } from '../../sites/lib/ui';
+import { useTopologyCheck, type Scope, type TopologyCheck } from '../api/topologies';
+import { EvidencePanel } from './EvidencePanel';
+import { ProblemsTable } from './ProblemsTable';
+import { CountPills } from './ResultPill';
+import { Segments } from './Segments';
+import { TopologyDiagram } from './TopologyDiagram';
+import { TreeTable } from './TreeTable';
+
+type Tab = 'tree' | 'diagram' | 'problems';
+
+const isTab = (v: string | null): v is Tab => v === 'diagram' || v === 'problems';
+
+/** One site, map, or everything below a device: its tree, a diagram of it, and its problems. */
+export function TopologyCheckPage({ scope, view }: { scope: Scope; view: string | null }) {
+    const { data, isLoading, isError, isFetching, refetch } = useTopologyCheck(scope);
+    const [selected, setSelected] = useState<number | null>(null);
+    const tab: Tab = isTab(view) ? view : 'tree';
+    const device = data?.devices.find((d) => d.id === selected);
+    const problems = data ? data.counts.wrong + data.counts.incomplete + data.counts.unverified : 0;
+    const Body = { tree: TreeTable, diagram: TopologyDiagram, problems: ProblemsTable }[tab];
+
+    return (
+        <div className="h-full overflow-y-auto p-6 lg:p-8">
+            <div className="animate-rise space-y-4">
+                <button type="button" onClick={() => navigateTo(scope.kind === 'map' ? '/topologies?by=maps' : '/topologies')} className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white">
+                    <ArrowLeft className="h-3.5 w-3.5" /> Topologies
+                </button>
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                    <h1 className="text-lg font-bold tracking-tight text-white">
+                        {scope.kind === 'device' && data ? `Below ${data.name}` : (data?.name ?? 'Topology')}
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-3">
+                        {data && <span className="text-xs text-white/60">{data.devices.length} {data.devices.length === 1 ? 'device' : 'devices'}{readTimes(data)}</span>}
+                        <button type="button" onClick={() => void refetch()} disabled={isFetching} className={quietBtn}>
+                            <ArrowsClockwise className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`} /> Check again
+                        </button>
+                    </div>
+                </header>
+                {isLoading && <p className="text-sm text-white/60">Checking…</p>}
+                {isError && <p className="text-sm text-rose-300">Couldn't check this. It may have been deleted.</p>}
+                {data && (
+                    <>
+                        <CountPills counts={data.counts} />
+                        <Limits limits={data.limits} />
+                        <Segments
+                            label="View"
+                            value={tab}
+                            onChange={(v) => setQuery({ view: v === 'tree' ? null : v })}
+                            options={[{ value: 'tree', label: 'Tree' }, { value: 'diagram', label: 'Diagram' }, { value: 'problems', label: `Problems ${problems}` }]}
+                        />
+                        {data.devices.length === 0 ? (
+                            <p className="text-sm text-white/70">There are no devices here to check.</p>
+                        ) : (
+                            <div className="flex flex-wrap items-start gap-5 lg:flex-nowrap">
+                                <div className="min-w-0 flex-1 basis-full lg:basis-0">
+                                    <Body devices={data.devices} selected={selected} onSelect={(id) => setSelected((s) => (s === id ? null : id))} />
+                                </div>
+                                {device && <EvidencePanel device={device} onClose={() => setSelected(null)} />}
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        </div>
+    );
+}
+
+function readTimes({ read_from: from, read_to: to }: TopologyCheck): string {
+    if (!from || !to) return ', no MAC tables read lately';
+    const [oldest, newest] = [relativeTime(from), relativeTime(to)];
+    return oldest === newest ? `, MAC tables read ${newest}` : `, MAC tables read ${newest} to ${oldest}`;
+}
+
+/** What keeps the result from being complete. The first few, since a big site can have a dozen. */
+function Limits({ limits }: { limits: TopologyCheck['limits'] }) {
+    const [all, setAll] = useState(false);
+    if (limits.length === 0) return null;
+    const shown = all ? limits : limits.slice(0, 3);
+    return (
+        <section aria-label="What couldn't be checked" className="flex items-start gap-3 rounded-xl bg-amber-500/[0.07] px-4 py-3 ring-1 ring-amber-400/20">
+            <WarningCircle weight="bold" className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            <div className="flex min-w-0 flex-col items-start gap-1">
+                <ul className="flex flex-col gap-1 text-sm text-white/80">
+                    {shown.map((l) => (
+                        <li key={l.title}><span className="font-semibold text-white">{l.title}</span> {l.detail}</li>
+                    ))}
+                </ul>
+                {limits.length > 3 && (
+                    <button type="button" onClick={() => setAll(!all)} className="text-xs text-sky-300 hover:text-sky-200">{all ? 'Show fewer' : `Show ${limits.length - 3} more`}</button>
+                )}
+            </div>
+        </section>
+    );
+}

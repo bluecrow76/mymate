@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StatusDot } from '../../../components/StatusDot';
-import { ArrowLeft, Buildings, Trash, X } from '@phosphor-icons/react';
+import { ArrowLeft, Buildings, Trash, TreeStructure, X } from '@phosphor-icons/react';
 import { useIsAdmin } from '../../auth/api/auth';
 import { ConfirmDialog } from '../../../components/Dialog';
 import { pushToast } from '../../../lib/toast';
 import { validationMessage } from '../../../lib/apiClient';
 import { openDevicePage } from '../../device-page/lib/location';
-import { setView } from '../../../lib/shellStore';
+import { navigateTo, setView } from '../../../lib/shellStore';
 import {
     SOURCE_LABEL,
     useAddSiteDevices,
@@ -72,11 +72,16 @@ export function SitePage({ siteId }: { siteId: number }) {
                         {paused > 0 && <span className="text-white/55"> · {paused} paused</span>}
                     </span>
                 </div>
-                {isAdmin && (
-                    <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 ring-1 ring-rose-400/30 transition hover:bg-rose-500/20">
-                        <Trash className="h-3.5 w-3.5" /> Delete site
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" onClick={() => navigateTo(`/topologies/site/${site.id}`)} className={quietBtn}>
+                        <TreeStructure className="h-3.5 w-3.5" /> Check topology
                     </button>
-                )}
+                    {isAdmin && (
+                        <button type="button" onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-300 ring-1 ring-rose-400/30 transition hover:bg-rose-500/20">
+                            <Trash className="h-3.5 w-3.5" /> Delete site
+                        </button>
+                    )}
+                </div>
             </header>
 
             <div className="flex flex-wrap items-start gap-5">

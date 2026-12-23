@@ -1,0 +1,73 @@
+import { useState } from 'react';
+import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
+import { td, th } from '../../sites/lib/ui';
+import { SortTh, type Sort } from '../../sites/components/SortTh';
+import type { CheckedDevice } from '../api/topologies';
+import { foundText, recordedText, resultLabel } from '../lib/tree';
+import { ResultPill } from './ResultPill';
+import { Segments } from './Segments';
+
+type Col = 'name' | 'result';
+type Show = 'fix' | 'unverified';
+
+/** The same findings as a flat list: what can be put right, and what can't be checked. */
+export function ProblemsTable({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
+    const [show, setShow] = useState<Show>('fix');
+    const [sort, setSort] = useState<Sort<Col>>({ col: 'result', dir: 'asc' });
+    const fix = devices.filter((d) => d.result === 'wrong' || d.result === 'incomplete');
+    const unverified = devices.filter((d) => d.result === 'unverified');
+
+    const name = (a: CheckedDevice, b: CheckedDevice) => a.name.localeCompare(b.name, undefined, { numeric: true });
+    const rank = (d: CheckedDevice) => (d.result === 'wrong' ? 0 : 1) + resultLabel(d);
+    const rows = [...(show === 'fix' ? fix : unverified)].sort((a, b) => {
+        const by = sort.col === 'name' ? name(a, b) : rank(a).localeCompare(rank(b));
+        return (sort.dir === 'asc' ? by : -by) || name(a, b);
+    });
+    const onSort = (col: Col) => setSort((s) => ({ col, dir: s.col === col && s.dir === 'asc' ? 'desc' : 'asc' }));
+
+    return (
+        <div className="flex flex-col gap-3">
+            <Segments
+                label="Show"
+                value={show}
+                onChange={setShow}
+                options={[{ value: 'fix', label: `Can be fixed ${fix.length}` }, { value: 'unverified', label: `Can't verify ${unverified.length}` }]}
+            />
+            {rows.length === 0 ? (
+                <p className="rounded-2xl bg-white/[0.02] p-5 text-sm text-white/70 ring-1 ring-white/[0.06]">
+                    {show === 'fix' ? 'Nothing to fix: everything that could be checked matches.' : 'Everything here could be checked.'}
+                </p>
+            ) : (
+                <div className="overflow-x-auto rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.06]">
+                    <table className="w-full min-w-[720px] table-fixed border-collapse">
+                        <thead>
+                            <tr className="border-b border-white/10">
+                                <SortTh col="name" width="w-[30%]" sort={sort} onSort={onSort}>Device</SortTh>
+                                <SortTh col="result" width="w-[190px]" sort={sort} onSort={onSort}>Result</SortTh>
+                                <th scope="col" className={`${th} w-[35%]`}>Recorded</th>
+                                <th scope="col" className={`${th} w-[35%]`}>{show === 'fix' ? 'Found' : 'Why'}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {rows.map((d) => (
+                                <tr key={d.id} className={`border-b border-white/[0.05] last:border-0 ${selected === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
+                                    <th scope="row" className="px-3 py-2 text-left align-top text-sm font-normal">
+                                        <div className="flex min-w-0 items-center gap-2">
+                                            <DeviceTypeBadge type={d.device_type} className="h-5 w-8" />
+                                            <button type="button" onClick={() => onSelect(d.id)} title={d.name} className="min-w-0 truncate text-left font-semibold text-white hover:underline">
+                                                {d.name}
+                                            </button>
+                                        </div>
+                                    </th>
+                                    <td className={td}><ResultPill device={d} /></td>
+                                    <td className={`${td} break-words`}>{recordedText(d)}</td>
+                                    <td className={`${td} break-words`}>{show === 'fix' ? foundText(d) : d.reason}</td>
+                                </tr>
+                            ))}
+                        </tbody>
+                    </table>
+                </div>
+            )}
+        </div>
+    );
+}

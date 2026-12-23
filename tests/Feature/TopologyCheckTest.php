@@ -1,0 +1,418 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Actions\Topology\CheckTopology;
+use App\Models\Device;
+use App\Models\Link;
+use App\Models\Map;
+use App\Models\NetworkInterface;
+use App\Models\Site;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+/**
+ * The topology check, on a made-up warehouse: a router, an MDF switch on it, and bay switches
+ * behind that. Shapes come from real sites; every name, address and MAC is invented.
+ */
+class TopologyCheckTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const GATEWAY = '02:00:00:00:00:01';
+
+    private Site $site;
+
+    private int $n = 1;
+
+    /** @var array<int, string> */
+    private array $mac = [];
+
+    private Device $router;
+
+    private Device $mdf;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->site = Site::create(['name' => 'Riverside Warehouse', 'kind' => 'other']);
+        $this->router = $this->device('Router', 'router', ['mgmt_ip' => '10.50.0.1'], self::GATEWAY);
+        $this->port($this->router, 'ether1');
+        $this->port($this->router, 'ether3');
+        $this->mdf = $this->device('MDF', 'switch');
+        $this->learns($this->mdf, '24', self::GATEWAY);
+        $this->link($this->mdf, '24', $this->router, 'ether3');
+    }
+
+    /** @param  array<string, mixed>  $attrs */
+    private function device(string $name, string $type, array $attrs = [], ?string $mac = null): Device
+    {
+        $n = ++$this->n;
+        $d = Device::factory()->create($attrs + [
+            'name' => $name, 'device_type' => $type, 'mgmt_ip' => "10.50.0.{$n}", 'status' => 'up', 'poll_method' => 'snmp', 'site_id' => $this->site->id,
+        ]);
+        $this->mac[$d->id] = $mac ?? sprintf('02:00:00:01:%02x:00', $n);
+        // The ARP cache is the router's; any device of the site would do.
+        DB::table('arp_entries')->insert(['device_id' => ($this->router ?? $d)->id, 'ip' => $d->mgmt_ip, 'mac' => $this->mac[$d->id], 'seen_at' => now()]);
+
+        return $d;
+    }
+
+    private function port(Device $d, string $name, string $status = 'up'): int
+    {
+        return NetworkInterface::where('device_id', $d->id)->where('name', $name)->value('id')
+            ?? NetworkInterface::factory()->create(['device_id' => $d->id, 'name' => $name, 'oper_status' => $status])->id;
+    }
+
+    /** A switch has learned these MACs (or devices' MACs) on a port. */
+    private function learns(Device $switch, string $port, Device|string ...$who): void
+    {
+        foreach ($who as $w) {
+            DB::table('fdb_entries')->insert(['device_id' => $switch->id, 'interface_id' => $this->port($switch, $port), 'mac' => is_string($w) ? $w : $this->mac[$w->id], 'seen_at' => now()]);
+        }
+    }
+
+    private function link(Device $a, ?string $aPort, Device $b, ?string $bPort): Link
+    {
+        return Link::create([
+            'a_device_id' => $a->id, 'a_interface_id' => $aPort !== null ? $this->port($a, $aPort) : null,
+            'b_device_id' => $b->id, 'b_interface_id' => $bPort !== null ? $this->port($b, $bPort) : null,
+        ]);
+    }
+
+    private function lldp(Device $d, string $port, Device $remote, string $remotePort): void
+    {
+        $now = now();
+        $d->forceFill(['neighbors_read_at' => $now])->save();
+        DB::table('neighbor_sightings')->insert([
+            'device_id' => $d->id, 'identity' => sha1("{$d->id}|{$port}|{$remote->id}"), 'protocol' => 'lldp', 'interface_id' => $this->port($d, $port),
+            'local_port' => $port, 'remote_ports' => json_encode([$remotePort]), 'remote_device_id' => $remote->id, 'first_seen_at' => $now, 'last_seen_at' => $now,
+        ]);
+    }
+
+    /** A bay switch on an MDF port, with its own uplink on port 50. */
+    private function bay(string $name, string $mdfPort, Device ...$behind): Device
+    {
+        $s = $this->device($name, 'switch');
+        $this->learns($this->mdf, $mdfPort, $s, ...$behind);
+        $this->learns($s, '50', self::GATEWAY);
+
+        return $s;
+    }
+
+    /** The tables are read again, unchanged, and the scheduled check runs after each read. */
+    private function twoReads(): void
+    {
+        $this->artisan('mymate:topology:check')->assertSuccessful();
+        $this->travel(10)->minutes();
+        foreach (['fdb_entries', 'arp_entries'] as $t) {
+            DB::table($t)->update(['seen_at' => now()]);
+        }
+        DB::table('neighbor_sightings')->update(['last_seen_at' => now()]);
+        Device::query()->whereNotNull('neighbors_read_at')->update(['neighbors_read_at' => now()]);
+        $this->artisan('mymate:topology:check')->assertSuccessful();
+    }
+
+    /** @return array<string, mixed> */
+    private function check(Device $d): array
+    {
+        $rows = app(CheckTopology::class)->forDevices([$d->id])['devices'];
+        $this->assertCount(1, $rows);
+
+        return $rows[0];
+    }
+
+    public function test_a_link_the_network_agrees_with_is_verified(): void
+    {
+        $bay = $this->bay('Bay 1', '19');
+        $this->link($bay, '50', $this->mdf, '19');
+
+        $r = $this->check($bay);
+        $this->assertSame('verified', $r['result']);
+        $this->assertSame(['MDF', '19', '50'], [$r['found']['device']['name'], $r['found']['port'], $r['found']['own_port']]);
+        $this->assertSame($this->mdf->id, $r['tree_parent_id']);
+        $this->assertSame('verified', $this->check($this->mdf)['result']);
+        $this->assertSame('top', $this->check($this->router)['result']);
+    }
+
+    public function test_a_link_to_the_wrong_switch_is_wrong_only_after_two_reads(): void
+    {
+        $bay3 = $this->device('Bay 3', 'switch');
+        $bay2 = $this->bay('Bay 2', '25', $bay3);
+        $this->learns($bay2, '49', $bay3);
+        $this->learns($bay3, '49', self::GATEWAY);
+        $this->port($this->mdf, '26', 'down');
+        $this->link($bay3, '49', $this->mdf, '26');
+
+        $this->artisan('mymate:topology:check')->assertSuccessful();
+        $r = $this->check($bay3);
+        $this->assertSame('unverified', $r['result']);
+        $this->assertStringContainsString('only been read once', $r['reason']);
+
+        // Checking the same tables again isn't a second read.
+        $this->artisan('mymate:topology:check')->assertSuccessful();
+        $this->assertSame('unverified', $this->check($bay3)['result']);
+
+        $this->twoReads();
+        $r = $this->check($bay3);
+        $this->assertSame(['wrong', ['link']], [$r['result'], $r['problems']]);
+        $this->assertSame(['Bay 2', '49', '49'], [$r['found']['device']['name'], $r['found']['port'], $r['found']['own_port']]);
+        $this->assertSame($bay2->id, $r['tree_parent_id']);
+        $titles = array_column($r['evidence'], 'title');
+        $this->assertContains('Bay 2 sees its MAC on port 49', $titles);
+        $this->assertContains('MDF port 26 has learned no MACs', $titles);
+    }
+
+    public function test_a_parent_set_to_the_site_router_is_wrong_when_a_switch_is_in_between(): void
+    {
+        $printer = $this->device('Printer', 'unknown', ['parent_device_id' => $this->router->id]);
+        $bay = $this->bay('Bay 1', '19', $printer);
+        $this->learns($bay, '12', $printer);
+        $this->twoReads();
+
+        $r = $this->check($printer);
+        $this->assertSame(['wrong', ['parent']], [$r['result'], $r['problems']]);
+        $this->assertSame('Bay 1', $r['found']['device']['name']);
+
+        // With the right parent there's nothing left to fix: a printer doesn't need a link.
+        $printer->update(['parent_device_id' => $bay->id]);
+        $this->assertSame('verified', $this->check($printer)['result']);
+    }
+
+    public function test_missing_ports_and_missing_records_are_incomplete(): void
+    {
+        $ap = $this->device('AP 1', 'ap');
+        $ap2 = $this->device('AP 2', 'ap');
+        $bay = $this->bay('Bay 1', '19', $ap, $ap2);
+        $this->learns($bay, '1', $ap);
+        $this->learns($bay, '2', $ap2);
+        $link = $this->link($bay, null, $this->mdf, '19');
+        $ap2->update(['parent_device_id' => $bay->id]);
+
+        $this->assertSame(['incomplete', ['port']], [$this->check($bay)['result'], $this->check($bay)['problems']]);
+        $this->assertSame(['unrecorded'], $this->check($ap)['problems']);
+        $this->assertSame(['link'], $this->check($ap2)['problems']); // an access point should have one
+
+        // The Dude import's stand-in ports don't count as a port.
+        $stub = NetworkInterface::factory()->create(['device_id' => $bay->id, 'name' => '-> MDF', 'if_index' => 1_000_000]);
+        $link->update(['a_interface_id' => $stub->id]);
+        $r = $this->check($bay);
+        $this->assertSame(['port'], $r['problems']);
+        $this->assertNull($r['recorded']['links'][0]['own_port']);
+    }
+
+    public function test_a_wrong_port_is_told_from_a_trunk_member(): void
+    {
+        $bay = $this->bay('Bay 1', '19');
+        $other = $this->device('Camera', 'unknown', ['parent_device_id' => $this->mdf->id]);
+        $this->learns($this->mdf, '20', $other);
+        $link = $this->link($bay, '50', $this->mdf, '20'); // where the camera is
+        $this->twoReads();
+        $this->assertSame(['wrong', ['port']], [$this->check($bay)['result'], $this->check($bay)['problems']]);
+
+        // A port that's up without any MACs may be a member of the trunk they're listed on.
+        $link->update(['b_interface_id' => $this->port($this->mdf, '21')]);
+        $this->assertSame('verified', $this->check($bay)['result']);
+    }
+
+    public function test_behind_a_switch_that_cant_be_read_is_never_wrong(): void
+    {
+        $office = $this->device('Office', 'switch', ['poll_method' => 'none']);
+        $copier = $this->device('Copier', 'unknown', ['parent_device_id' => $office->id]);
+        $phone = $this->device('Phone', 'unknown');
+        $this->learns($this->mdf, '21', $office, $copier, $phone);
+        $this->twoReads();
+
+        $r = $this->check($copier);
+        $this->assertSame('unverified', $r['result']);
+        $this->assertStringContainsString("Office doesn't show it", $r['reason']);
+        $this->assertSame($office->id, $r['tree_parent_id']);
+        // Nothing recorded, and it may be on that switch: not offered as if it were on the MDF.
+        $this->assertSame('unverified', $this->check($phone)['result']);
+
+        $limits = app(CheckTopology::class)->forDevices([$office->id])['limits'];
+        $this->assertSame("Office isn't set up for SNMP or RouterOS polling.", $limits[0]['title']);
+    }
+
+    public function test_a_mac_missing_from_one_table_does_not_make_its_link_wrong(): void
+    {
+        // The MDF sees the printer through Bay 1's port, but Bay 1's own table came back without it.
+        $printer = $this->device('Printer', 'unknown');
+        $bay = $this->bay('Bay 1', '19', $printer);
+        $this->link($printer, null, $bay, '12');
+        $this->twoReads();
+        $r = $this->check($printer);
+        $this->assertSame('unverified', $r['result']);
+        $this->assertSame($bay->id, $r['tree_parent_id']);
+
+        // Recorded on the MDF itself it can't be confirmed either: Bay 1 is on that port.
+        Link::query()->where('a_device_id', $printer->id)->delete();
+        $printer->update(['parent_device_id' => $this->mdf->id]);
+        $this->assertStringContainsString('so is Bay 1', $this->check($printer)['reason']);
+    }
+
+    public function test_the_nearest_switch_is_told_by_lldp_when_a_mac_is_missing(): void
+    {
+        $printer = $this->device('Printer', 'unknown');
+        $bay = $this->device('Bay 1', 'switch');
+        $this->learns($bay, '50', self::GATEWAY);
+        $this->learns($bay, '3', $printer);
+        $this->learns($this->mdf, '19', $printer); // but not Bay 1's own MAC
+        $this->lldp($bay, '50', $this->mdf, '19');
+        $this->assertSame('Bay 1', $this->check($printer)['found']['device']['name']);
+    }
+
+    public function test_a_second_cable_to_the_router_keeps_its_own_ports(): void
+    {
+        // The WAN arrives on a switch port and is handed to the router over a cable of its own.
+        $this->lldp($this->mdf, '23', $this->router, 'ether1');
+        $this->lldp($this->mdf, '24', $this->router, 'ether3');
+        $wan = $this->link($this->mdf, '23', $this->router, 'ether1');
+        $this->twoReads();
+        $r = $this->check($this->mdf);
+        $this->assertSame(['verified', 'ether3', '24'], [$r['result'], $r['found']['port'], $r['found']['own_port']]);
+        $this->assertSame('top', $this->check($this->router)['result']);
+
+        // Also when the gateway address isn't the one My Mate polls, so its MAC is another port's.
+        $this->router->update(['mgmt_ip' => '10.50.9.9', 'lldp_chassis_id' => '02:00:00:00:00:05']);
+        $this->learns($this->mdf, '23', '02:00:00:00:00:05');
+        $this->assertSame('top', $this->check($this->router)['result']);
+        $this->assertSame('24', $this->check($this->mdf)['found']['own_port']);
+        Link::query()->whereKeyNot($wan->id)->delete();
+        $this->assertSame('verified', $this->check($this->mdf)['result']);
+    }
+
+    public function test_a_switch_detected_as_a_server_is_still_a_switch(): void
+    {
+        $ap = $this->device('AP', 'ap', ['parent_device_id' => $this->router->id]);
+        $bay = $this->bay('UniFi', '19', $ap);
+        $bay->update(['device_type' => 'server']);
+        $this->learns($bay, '4', $ap);
+        $this->link($ap, null, $bay, '4');
+        $this->twoReads();
+        $this->assertSame(['parent'], $this->check($ap)['problems']);
+        $this->assertSame('incomplete', $this->check($bay)['result']);
+    }
+
+    public function test_a_device_nothing_has_seen_cant_be_verified(): void
+    {
+        $gone = $this->device('Gone', 'server', ['status' => 'down', 'parent_device_id' => $this->mdf->id]);
+        $paused = $this->device('Paused', 'server', ['monitored' => false]);
+        $this->twoReads();
+        $this->assertSame(['unverified', "It's down, so no switch has seen it lately."], [$this->check($gone)['result'], $this->check($gone)['reason']]);
+        $this->assertStringContainsString('paused', $this->check($paused)['reason']);
+        $this->assertSame($this->mdf->id, $this->check($gone)['tree_parent_id']);
+    }
+
+    public function test_lldp_places_a_switch_and_a_second_path_is_not_an_error(): void
+    {
+        $a = $this->bay('Bay A', '19');
+        $b = $this->bay('Bay B', '20');
+        $this->lldp($b, '50', $this->mdf, '20');
+        $this->lldp($b, '49', $this->router, 'ether1'); // a standby cable
+        $this->link($b, '49', $this->router, 'ether1');
+        $this->twoReads();
+
+        $r = $this->check($b);
+        $this->assertSame('verified', $r['result']);
+        $this->assertSame('MDF', $r['found']['device']['name']);
+        $this->assertSame(['incomplete', ['unrecorded']], [$this->check($a)['result'], $this->check($a)['problems']]);
+    }
+
+    public function test_cdp_and_unplugged_neighbours_place_nothing(): void
+    {
+        $sw = $this->device('Far switch', 'switch');
+        $this->learns($this->mdf, '30', '02:00:00:00:99:01');
+        $this->lldp($sw, '1', $this->mdf, '30');
+        DB::table('neighbor_sightings')->update(['protocol' => 'mndp']);
+        $this->assertNull($this->check($sw)['found']);
+        DB::table('neighbor_sightings')->update(['protocol' => 'lldp']);
+        $this->assertSame('MDF', $this->check($sw)['found']['device']['name']);
+        $sw->forceFill(['neighbors_read_at' => now()->addMinute()])->save(); // the latest read didn't report it
+        $this->assertNull($this->check($sw)['found']);
+    }
+
+    public function test_a_virtual_machine_is_checked_against_its_host(): void
+    {
+        $host = $this->device('Host', 'server', ['parent_device_id' => $this->mdf->id]);
+        $vm = $this->device('File server', 'server', [], '00:50:56:00:00:10');
+        $this->learns($this->mdf, '15', $host, $vm);
+        $this->twoReads();
+
+        $r = $this->check($vm);
+        $this->assertSame([true, 'incomplete', ['host']], [$r['virtual'], $r['result'], $r['problems']]);
+        $vm->update(['parent_device_id' => $host->id]);
+        $this->assertSame('verified', $this->check($vm)['result']);
+        $this->assertSame($host->id, $this->check($vm)['tree_parent_id']);
+        $vm->update(['parent_device_id' => $this->mdf->id]);
+        $this->assertSame('unverified', $this->check($vm)['result']);
+    }
+
+    public function test_a_router_with_one_port_is_a_host(): void
+    {
+        $dns = $this->device('DNS', 'router', ['parent_device_id' => $this->router->id]);
+        $this->port($dns, 'ether1');
+        $this->port($dns, 'lo');
+        $this->learns($this->mdf, '16', $dns);
+        $this->twoReads();
+        $r = $this->check($dns);
+        $this->assertSame(['wrong', 'MDF'], [$r['result'], $r['found']['device']['name']]);
+        $this->assertSame('verified', $this->check($this->mdf)['result']); // its uplink is still the real router's port
+    }
+
+    public function test_a_lab_router_behind_a_switch_is_not_the_way_out(): void
+    {
+        $lab = $this->device('Lab router', 'router', ['mgmt_ip' => '10.50.0.200']);
+        $this->port($lab, 'ether1');
+        $this->port($lab, 'ether2');
+        $bay = $this->bay('Bay 1', '19', $lab);
+        $this->learns($bay, '7', $lab);
+        $this->link($bay, '50', $this->mdf, '19');
+        $this->lldp($lab, 'ether1', $bay, '7');
+        $this->twoReads();
+        $this->assertSame('verified', $this->check($bay)['result']);
+        $this->assertSame(['Bay 1', '7'], [$this->check($lab)['found']['device']['name'], $this->check($lab)['found']['port']]);
+    }
+
+    public function test_a_loop_in_what_is_recorded_still_makes_a_tree(): void
+    {
+        $a = $this->device('A', 'unknown');
+        $b = $this->device('B', 'unknown', ['parent_device_id' => $a->id]);
+        $a->update(['parent_device_id' => $b->id]);
+        $rows = collect(app(CheckTopology::class)->forDevices([$a->id, $b->id])['devices'])->keyBy('id');
+        $this->assertContains(null, [$rows[$a->id]['tree_parent_id'], $rows[$b->id]['tree_parent_id']]);
+    }
+
+    public function test_the_api_checks_a_site_a_map_and_a_device(): void
+    {
+        $bay = $this->bay('Bay 1', '19');
+        $this->link($bay, '50', $this->mdf, '19');
+        $map = Map::factory()->create(['name' => 'Floor']);
+        DB::table('device_map_positions')->insert(['map_id' => $map->id, 'device_id' => $bay->id, 'x' => 0, 'y' => 0]);
+        $before = [Device::query()->pluck('parent_device_id', 'id')->all(), Link::query()->count()];
+        $this->twoReads();
+        $this->actingAs(User::factory()->create());
+
+        $this->getJson("/api/topologies/check?site={$this->site->id}")->assertOk()
+            ->assertJsonPath('data.name', 'Riverside Warehouse')->assertJsonCount(3, 'data.devices')
+            ->assertJsonPath('data.counts.verified', 2)->assertJsonPath('data.counts.top', 1);
+        $this->getJson("/api/topologies/check?map={$map->id}")->assertOk()->assertJsonCount(1, 'data.devices');
+        $this->getJson("/api/topologies/check?device={$this->mdf->id}")->assertOk()->assertJsonCount(2, 'data.devices');
+        $this->getJson('/api/topologies/check')->assertUnprocessable();
+        $this->getJson('/api/topologies')->assertOk()->assertJsonPath('data.0.counts.verified', 2)->assertJsonPath('data.0.device_count', 3);
+        $this->getJson('/api/topologies?by=maps')->assertOk()->assertJsonFragment(['name' => 'Floor', 'device_count' => 1]);
+
+        $this->assertSame($before, [Device::query()->pluck('parent_device_id', 'id')->all(), Link::query()->count()]);
+    }
+
+    public function test_a_restricted_operator_is_refused(): void
+    {
+        $user = User::factory()->create();
+        $user->forceFill(['restricted' => true])->save();
+        $this->actingAs($user);
+        $this->getJson('/api/topologies')->assertForbidden();
+        $this->getJson("/api/topologies/check?site={$this->site->id}")->assertForbidden();
+    }
+}

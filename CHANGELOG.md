@@ -14,6 +14,14 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Topologies (new menu entry, and a button on each site's page): checks recorded parents and links
+  against what the network itself reports, from the MAC tables and LLDP neighbours My Mate already
+  collects. Pick a site, a map, or everything below a device to see it as a tree, a diagram or a list of
+  problems, with what's recorded beside what was found: verified, wrong, incomplete (a port, link
+  or parent missing) or can't be verified, each with the evidence behind it. Something is only called
+  wrong once two reads in a row agree, and never because a device is down or behind a switch My Mate
+  can't read. It only looks: no parent or link is changed. New command `mymate:topology:check`, run
+  every 10 minutes by the scheduler, and a new migration: `topology_reads`.
 - Paused devices now look paused. A device whose polling is turned off isn't pinged, so the
   up or down it shows is only the last one seen; until now everywhere but the Devices list drew
   it as if it were live, so a router paused while down stayed red for good. It now gets a
