@@ -14,6 +14,14 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Topologies (new menu entry, and a button on each site's page): checks recorded parents and links
+  against what the network itself reports, from the MAC tables and LLDP neighbours My Mate already
+  collects. Pick a site, a map, or everything below a device to see it as a tree, a diagram or a list of
+  problems, with what's recorded beside what was found: verified, wrong, incomplete (a port, link
+  or parent missing) or can't be verified, each with the evidence behind it. Something is only called
+  wrong once two reads in a row agree, and never because a device is down or behind a switch My Mate
+  can't read. It only looks: no parent or link is changed. New command `mymate:topology:check`, run
+  every 10 minutes by the scheduler, and a new migration: `topology_reads`.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new

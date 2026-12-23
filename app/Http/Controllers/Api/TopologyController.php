@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Actions\Topology\CheckTopology;
+use App\Http\Controllers\Controller;
+use App\Models\Device;
+use App\Models\Map;
+use App\Models\Site;
+use App\Services\Topology\TopologyCheck;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * The Topologies page: how well the recorded parents and links match what the network reports.
+ * Read-only. Not open to restricted operators (RestrictedAccess): a check names devices from the
+ * whole site, not only the ones on their maps.
+ */
+class TopologyController extends Controller
+{
+    /** The scheduled check leaves every device's result here for the lists. */
+    public const CACHE_KEY = 'topology:results';
+
+    public const CACHE_SECONDS = 1500;
+
+    /** Every site, or every map, with how many of its devices got each result. */
+    public function index(Request $request, CheckTopology $check): JsonResponse
+    {
+        $by = $request->validate(['by' => ['sometimes', 'in:sites,maps']])['by'] ?? 'sites';
+        $results = Cache::remember(self::CACHE_KEY, self::CACHE_SECONDS, fn () => $check->resultsByDevice());
+
+        if ($by === 'maps') {
+            $names = Map::query()->orderBy('name')->pluck('name', 'id');
+            $pairs = DB::table('device_map_positions')->get(['map_id as list_id', 'device_id']);
+        } else {
+            $names = Site::query()->orderBy('name')->pluck('name', 'id');
+            $pairs = Device::query()->toBase()->whereNotNull('site_id')->get(['site_id as list_id', 'id as device_id']);
+        }
+        $idsOf = $pairs->groupBy('list_id');
+
+        $rows = $names->map(function (string $name, int $id) use ($idsOf, $results) {
+            $counts = array_fill_keys([TopologyCheck::TOP, TopologyCheck::VERIFIED, TopologyCheck::WRONG, TopologyCheck::INCOMPLETE, TopologyCheck::UNVERIFIED], 0);
+            $readAt = null;
+            foreach ($idsOf[$id] ?? [] as $p) {
+                if (($r = $results[$p->device_id] ?? null) !== null) {
+                    $counts[$r['result']]++;
+                    $readAt = max($readAt, $r['read_at']);
+                }
+            }
+
+            return [
+                'id' => $id,
+                'name' => $name,
+                'device_count' => count($idsOf[$id] ?? []),
+                'counts' => $counts,
+                'read_at' => $readAt !== null ? Carbon::parse($readAt)->toIso8601String() : null,
+            ];
+        });
+
+        return response()->json(['data' => $rows->values()]);
+    }
+
+    /** The check for one site, one map, or a device and everything below it. */
+    public function show(Request $request, CheckTopology $check): JsonResponse
+    {
+        $in = $request->validate([
+            'site' => ['required_without_all:map,device', 'integer', 'exists:sites,id'],
+            'map' => ['required_without_all:site,device', 'integer', 'exists:maps,id'],
+            'device' => ['required_without_all:site,map', 'integer', 'exists:devices,id'],
+        ]);
+
+        if (isset($in['device'])) {
+            $device = Device::query()->findOrFail($in['device']);
+
+            return response()->json(['data' => ['name' => $device->alias ?: $device->name] + $check->below($device->id)]);
+        }
+        if (isset($in['map'])) {
+            $name = Map::query()->findOrFail($in['map'])->name;
+            $ids = DB::table('device_map_positions')->where('map_id', $in['map'])->distinct()->pluck('device_id');
+        } else {
+            $name = Site::query()->findOrFail($in['site'])->name;
+            $ids = Device::query()->where('site_id', $in['site'])->pluck('id');
+        }
+
+        return response()->json(['data' => ['name' => $name] + $check->forDevices($ids->map(fn ($id) => (int) $id)->all())]);
+    }
+}

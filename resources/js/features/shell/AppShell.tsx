@@ -28,6 +28,7 @@ import { UpgradesView } from '../upgrades/components/UpgradesView';
 import { BackupsView } from '../backups/components/BackupsView';
 import { ImportView } from '../import/components/ImportView';
 import { SitesView } from '../sites/components/SitesView';
+import { TopologiesView } from '../topologies/components/TopologiesView';
 import { useMapRoute } from '../maps/lib/useMapRoute';
 import { ShortcutHelp } from '../topology/components/ShortcutHelp';
 import { MapAvailabilityView } from '../maps/components/MapAvailabilityView';
@@ -77,7 +78,7 @@ export function AppShell() {
     // A bookmarked /outages (or the grant taken away meanwhile) lands on the map instead.
     useEffect(() => {
         if ((view === 'outages' || view === 'mapAvailability' || view === 'availability') && me && !canViewOutages) setView('map');
-        if (view === 'syslog' && me?.restricted) setView('map');
+        if ((view === 'syslog' || view === 'topologies') && me?.restricted) setView('map');
     }, [view, me, canViewOutages]);
 
     const exitWallboard = () => {
@@ -108,6 +109,7 @@ export function AppShell() {
             {/* `?` off the map pages (the map and Geo pages mount their own, listing their keys). */}
             {view !== 'map' && view !== 'geo' && <ShortcutHelp view={view === 'devices' ? 'devicesPage' : view === 'upgrades' ? 'upgradesPage' : 'page'} />}
             {view === 'sites' && <SitesView />}
+            {view === 'topologies' && me && !me.restricted && <TopologiesView />}
         </main>
     );
 

@@ -1,0 +1,114 @@
+import type { CheckedDevice, Problem } from '../api/topologies';
+
+/** A device in the tree, or a run of alike devices folded into one row. */
+export interface TreeNode {
+    key: string;
+    device: CheckedDevice;
+    /** The devices it stands for, when it's a folded run; `device` is then the first of them. */
+    group: CheckedDevice[] | null;
+    children: TreeNode[];
+}
+
+const TYPE_ORDER: Record<string, number> = { router: 0, switch: 1, ap: 2, server: 3 };
+const byPlace = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** More than this many alike devices side by side are folded into one. */
+const FOLD_AT = 4;
+
+/**
+ * The checked devices as a tree. Devices with nothing under them that share a parent, a type and a
+ * result are folded into one node ("7 access points"), unless `open` names that node.
+ */
+export function buildTree(devices: CheckedDevice[], open: ReadonlySet<string> | null): TreeNode[] {
+    const here = new Set(devices.map((d) => d.id));
+    const childrenOf = new Map<number | null, CheckedDevice[]>();
+    for (const d of devices) {
+        const up = d.tree_parent_id !== null && here.has(d.tree_parent_id) ? d.tree_parent_id : null;
+        childrenOf.set(up, [...(childrenOf.get(up) ?? []), d]);
+    }
+    const build = (up: number | null): TreeNode[] => {
+        const kids = [...(childrenOf.get(up) ?? [])].sort(
+            (a, b) =>
+                Number(b.result === 'top') - Number(a.result === 'top') ||
+                Number(childrenOf.has(b.id)) - Number(childrenOf.has(a.id)) ||
+                (TYPE_ORDER[a.device_type] ?? 9) - (TYPE_ORDER[b.device_type] ?? 9) ||
+                byPlace.compare(a.found?.port ?? '~', b.found?.port ?? '~') ||
+                byPlace.compare(a.name, b.name),
+        );
+        const alike = (d: CheckedDevice) => (childrenOf.has(d.id) ? null : `${up ?? 'top'}:${d.device_type}:${d.result}:${d.problems.join()}`);
+        const runs = new Map<string, CheckedDevice[]>();
+        for (const d of kids) {
+            const k = alike(d);
+            if (k) runs.set(k, [...(runs.get(k) ?? []), d]);
+        }
+        const out: TreeNode[] = [];
+        for (const d of kids) {
+            const k = alike(d);
+            const run = k ? runs.get(k)! : [];
+            if (k && run.length >= FOLD_AT) {
+                if (run[0] === d) out.push({ key: k, device: d, group: run, children: open?.has(k) ? run.map(single) : [] });
+                continue;
+            }
+            out.push({ ...single(d), children: build(d.id) });
+        }
+        return out;
+    };
+    return build(null);
+}
+
+const single = (d: CheckedDevice): TreeNode => ({ key: String(d.id), device: d, group: null, children: [] });
+
+const PLURAL: Record<string, string> = { router: 'routers', switch: 'switches', ap: 'access points', server: 'servers', internet: 'internet devices', unknown: 'other devices' };
+
+export function nodeName(n: TreeNode): string {
+    return n.group ? `${n.group.length} ${PLURAL[n.device.device_type] ?? 'devices'}` : n.device.name;
+}
+
+/** The result in a word or two. */
+export function resultLabel(d: Pick<CheckedDevice, 'result' | 'problems'>): string {
+    if (d.result === 'wrong') {
+        const names: Partial<Record<Problem, string>> = { link: 'Wrong link', parent: 'Wrong parent', port: 'Wrong port' };
+        return d.problems.includes('link') && d.problems.includes('parent') ? 'Wrong link and parent' : (names[d.problems[0]] ?? 'Wrong');
+    }
+    if (d.result === 'incomplete') {
+        const names: Partial<Record<Problem, string>> = { unrecorded: 'Not recorded', port: 'Port missing', link: 'No link', host: 'No host' };
+        return names[d.problems[0]] ?? 'Incomplete';
+    }
+    return { top: 'Top', verified: 'Verified', unverified: "Can't verify" }[d.result];
+}
+
+/** "ether3" speaks for itself; "21" and "1/0/4" need the word. */
+const portText = (port: string) => (/^\d/.test(port) ? `port ${port}` : port);
+
+const ends = (device: string, port: string | null, own: string | null, missing: boolean) =>
+    `${device}${port ? ` ${portText(port)}` : missing ? ' port ?' : ''}${own ? ` to ${port && /^\d/.test(port) ? own : portText(own)}` : ''}`;
+
+/** What My Mate has recorded: the link, else the parent. */
+export function recordedText(d: CheckedDevice): string {
+    const l = d.recorded.links[0];
+    const p = d.recorded.parent;
+    const parts: string[] = [];
+    if (l) parts.push(ends(l.device?.name ?? 'a removed device', l.far_port, l.own_port, true));
+    if (p && (!l || p.id !== l.device?.id)) parts.push(`Parent: ${p.name}`);
+    return parts.join('; ') || 'No link or parent';
+}
+
+export function foundText(d: CheckedDevice): string {
+    if (d.result === 'top') return 'Top of this network';
+    if (!d.found) return 'Not found';
+    return ends(d.found.device.name, d.found.port, d.found.own_port, false);
+}
+
+/** What would put a wrong or incomplete record right, one line each. */
+export function fixes(d: CheckedDevice): string[] {
+    if (!d.found || (d.result !== 'wrong' && d.result !== 'incomplete')) return [];
+    const at = `${d.found.device.name}${d.found.port ? ` ${portText(d.found.port)}` : ''}`;
+    const has = (p: Problem) => d.problems.includes(p);
+    const out: string[] = [];
+    if (has('host')) return ['Set the parent to the host it runs on.'];
+    if (has('link') && d.result === 'wrong') out.push(`Move the link to ${at}.`);
+    else if (has('link') || (has('unrecorded') && ['router', 'switch', 'ap', 'server'].includes(d.device_type))) out.push(`Add a link to ${at}.`);
+    if (has('port')) out.push(`Set the link's ports: ${ends(d.found.device.name, d.found.port, d.found.own_port, false)}.`);
+    if (has('parent') || has('unrecorded')) out.push(`Set the parent to ${d.found.device.name}.`);
+    return out;
+}

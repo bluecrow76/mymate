@@ -1,4 +1,4 @@
-import { MapTrifold, GlobeHemisphereWest, Buildings, SquaresFour, ListDashes, MagnifyingGlass, ChartLine, Wind, Wrench, Warning, Pulse, Bell, ArrowCircleUp, Archive, Scroll, GearSix, DownloadSimple, X, CaretDoubleLeft, CaretDoubleRight, type Icon } from '@phosphor-icons/react';
+import { MapTrifold, GlobeHemisphereWest, Buildings, TreeStructure, SquaresFour, ListDashes, MagnifyingGlass, ChartLine, Wind, Wrench, Warning, Pulse, Bell, ArrowCircleUp, Archive, Scroll, GearSix, DownloadSimple, X, CaretDoubleLeft, CaretDoubleRight, type Icon } from '@phosphor-icons/react';
 import { useView, setView, useNavOpen, setNavOpen, useNavCollapsed, setNavCollapsed, type View } from '../../lib/shellStore';
 import { useUpdateCheck } from '../settings/api/updateCheck';
 import { MapLegend } from './MapLegend';
@@ -20,6 +20,7 @@ const SECTIONS: { title: string; items: NavItem[] }[] = [
             { id: 'map', label: 'Maps', icon: MapTrifold },
             { id: 'geo', label: 'Geo map', icon: GlobeHemisphereWest },
             { id: 'sites', label: 'Sites', icon: Buildings },
+            { id: 'topologies', label: 'Topologies', icon: TreeStructure },
         ],
     },
     {
@@ -138,8 +139,8 @@ function NavContent({ outageCount, alertCount, collapsible = false }: { outageCo
     // Outages (and Availability, which shows the same data) is hidden from a restricted operator who
     // hasn't been given it (directly or by a group).
     // Syslog isn't open to a restricted operator at all (messages from unassigned senders can't be
-    // scoped to their maps).
-    const shown = (it: NavItem) => ((it.id !== 'outages' && it.id !== 'availability') || me?.can_view_outages !== false) && (it.id !== 'syslog' || me?.restricted !== true);
+    // scoped to their maps), and neither is Topologies: a check names devices from the whole site.
+    const shown = (it: NavItem) => ((it.id !== 'outages' && it.id !== 'availability') || me?.can_view_outages !== false) && ((it.id !== 'syslog' && it.id !== 'topologies') || me?.restricted !== true);
     const sections = SECTIONS.map((s) => ({ ...s, items: s.items.filter(shown) })).filter((s) => s.items.length > 0);
     // This install's version, from the update-check endpoint (VERSION file / MYMATE_VERSION).
     const { data: update } = useUpdateCheck();
