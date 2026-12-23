@@ -2114,6 +2114,73 @@ paths:
                             grouping: { type: string, nullable: true, description: "The grouping it falls in when it has no site (the router it is behind, else its address range)" }
                   meta: { type: object, properties: { total: { type: integer } } }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /topologies:
+    get:
+      tags: [Sites]
+      summary: How well recorded topology matches the network
+      description: >-
+        Not open to restricted operators. Every site (or map) with how many of its devices got each
+        result, from the last scheduled check (every 10 minutes).
+      parameters:
+        - { name: by, in: query, schema: { type: string, enum: [sites, maps], default: sites } }
+      responses:
+        "200":
+          description: Sites or maps, by name.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: integer }
+                        name: { type: string }
+                        device_count: { type: integer }
+                        counts: { $ref: "#/components/schemas/TopologyCounts" }
+                        read_at: { type: string, format: date-time, nullable: true, description: "The newest evidence used" }
+        "403": { description: A restricted operator. }
+  /topologies/check:
+    get:
+      tags: [Sites]
+      summary: Check recorded parents and links
+      description: >-
+        Not open to restricted operators. Checks the parent and links of every device at a site, on a map,
+        or below a device (itself included) against LLDP, MAC tables and ARP. Give one of site, map or
+        device. Read-only.
+      parameters:
+        - { name: site, in: query, schema: { type: integer } }
+        - { name: map, in: query, schema: { type: integer } }
+        - { name: device, in: query, schema: { type: integer } }
+      responses:
+        "200":
+          description: Every device with what's recorded, what was found and the evidence.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: object
+                    properties:
+                      name: { type: string, description: "The site's, map's or device's name" }
+                      devices: { type: array, items: { $ref: "#/components/schemas/TopologyDevice" } }
+                      limits:
+                        type: array
+                        description: What keeps the check from being complete.
+                        items:
+                          type: object
+                          properties:
+                            device: { allOf: [ { $ref: "#/components/schemas/TopologyDeviceRef" } ], nullable: true }
+                            title: { type: string }
+                            detail: { type: string }
+                      counts: { $ref: "#/components/schemas/TopologyCounts" }
+                      read_from: { type: string, format: date-time, nullable: true, description: "The oldest MAC table used" }
+                      read_to: { type: string, format: date-time, nullable: true, description: "The newest MAC table used" }
+        "403": { description: A restricted operator. }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /site-suggestions:
     get:
       tags: [Sites]
@@ -4017,6 +4084,64 @@ components:
         device_type: { type: string, enum: [router, switch, ap, server, internet, unknown] }
         status: { type: string, enum: [up, down, unknown] }
         site_source: { type: string, nullable: true, enum: [manual, suggested, import, nearest, discovery, null] }
+    TopologyCounts:
+      type: object
+      properties:
+        top: { type: integer }
+        verified: { type: integer }
+        wrong: { type: integer }
+        incomplete: { type: integer }
+        unverified: { type: integer }
+    TopologyDeviceRef:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        device_type: { type: string }
+    TopologyDevice:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        device_type: { type: string }
+        status: { type: string }
+        paused: { type: boolean }
+        mgmt_ip: { type: string, nullable: true }
+        result: { type: string, enum: [top, verified, wrong, incomplete, unverified] }
+        problems: { type: array, items: { type: string, enum: [parent, link, port, host, unrecorded] } }
+        reason: { type: string, nullable: true, description: "Why it can't be verified" }
+        recorded:
+          type: object
+          properties:
+            parent: { allOf: [ { $ref: "#/components/schemas/TopologyDeviceRef" } ], nullable: true }
+            links:
+              type: array
+              items:
+                type: object
+                properties:
+                  id: { type: integer }
+                  device: { allOf: [ { $ref: "#/components/schemas/TopologyDeviceRef" } ], nullable: true }
+                  far_port: { type: string, nullable: true }
+                  own_port: { type: string, nullable: true }
+        found:
+          type: object
+          nullable: true
+          properties:
+            device: { $ref: "#/components/schemas/TopologyDeviceRef" }
+            port: { type: string, nullable: true }
+            own_port: { type: string, nullable: true }
+            sure: { type: boolean, description: "False when it only fits what's recorded" }
+            reads: { type: integer, description: "How many reads in a row agree" }
+        virtual: { type: boolean }
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              title: { type: string }
+              detail: { type: string, nullable: true }
+              at: { type: string, format: date-time, nullable: true }
+        tree_parent_id: { type: integer, nullable: true }
     SiteSuggestion:
       type: object
       properties:
