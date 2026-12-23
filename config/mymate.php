@@ -236,6 +236,11 @@ return [
         'mac_timeout' => (int) env('MYMATE_NEIGHBORS_MAC_TIMEOUT', 15), // seconds
         'mac_retries' => (int) env('MYMATE_NEIGHBORS_MAC_RETRIES', 1),
         'budget' => (int) env('MYMATE_NEIGHBORS_BUDGET', 45), // seconds
+        // A device whose MAC tables took longer than `slow_seconds` to read has them read once per
+        // `slow_interval` instead of with every discovery, so its slow SNMP agent is left free to
+        // answer polls. 0 for the interval reads every device every time. "Discover now" always reads.
+        'slow_seconds' => (float) env('MYMATE_NEIGHBORS_SLOW_SECONDS', 5),
+        'slow_interval' => (int) env('MYMATE_NEIGHBORS_SLOW_INTERVAL', 3600), // seconds
         // Neighbour history: the device page's Neighbors tab keeps every LLDP / CDP / MNDP neighbour a
         // device reports, with when it was first and last seen. One no longer reported is kept this many
         // days, so a moved or unplugged cable stays visible for a while; 0 keeps them forever.

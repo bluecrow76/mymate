@@ -452,6 +452,14 @@ of commit subjects.
   seen, so the list no longer reshuffles every discovery pass. Each row shows the device whose name
   sorts first on the left.
 
+- Devices that are slow to list their MAC addresses (over 5 seconds for the bridge table and ARP
+  cache, e.g. larger UniFi switches) have those tables read once an hour instead of at every
+  discovery, so their SNMP agent is free to answer polls. LLDP and CDP neighbours are still read
+  every time, and "Discover now" always reads everything. `MYMATE_NEIGHBORS_SLOW_SECONDS` and
+  `MYMATE_NEIGHBORS_SLOW_INTERVAL` change the limits. Link suggestions accept MAC entries up to 90
+  minutes old by default, up from an hour, to allow for it. Devices behind a remote agent are
+  read as before.
+
 ### Fixed
 - UniFi switches: MAC addresses on some VLANs were missing from the switch's MAC table, so link
   suggestions couldn't place the devices behind them. These switches leave whole VLANs out when
