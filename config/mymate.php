@@ -232,6 +232,10 @@ return [
         // answer polls. 0 for the interval reads every device every time. "Discover now" always reads.
         'slow_seconds' => (float) env('MYMATE_NEIGHBORS_SLOW_SECONDS', 5),
         'slow_interval' => (int) env('MYMATE_NEIGHBORS_SLOW_INTERVAL', 3600), // seconds
+        // Neighbour history: the device page's Neighbors tab keeps every LLDP / CDP / MNDP neighbour a
+        // device reports, with when it was first and last seen. One no longer reported is kept this many
+        // days, so a moved or unplugged cable stays visible for a while; 0 keeps them forever.
+        'history_days' => max(0, (int) env('MYMATE_NEIGHBOR_HISTORY_DAYS', 30)),
     ],
 
     // Site-to-site backhaul liveness (GitHub #94). A link's state is derived from its bound
