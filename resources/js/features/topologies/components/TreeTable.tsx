@@ -4,10 +4,11 @@ import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
 import { td, th } from '../../sites/lib/ui';
 import type { CheckedDevice } from '../api/topologies';
 import { buildTree, extraLinks, extraText, foundText, nodeName, recordedText, type TreeNode } from '../lib/tree';
+import { RowMenuCell, rowMenu, type DeviceMenuHandle } from './DeviceMenu';
 import { ResultPills } from './ResultPill';
 
 /** The network as found, one row a device, with what's recorded beside it. */
-export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
+export function TreeTable({ devices, selected, onSelect, menu }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void; menu: DeviceMenuHandle }) {
     const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
     const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
     const tree = useMemo(() => buildTree(devices, open), [devices, open]);
@@ -36,6 +37,7 @@ export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDev
                         <th scope="col" className={`${th} w-[29%]`}>Recorded in My Mate</th>
                         <th scope="col" className={`${th} w-[29%]`}>Found on the network</th>
                         <th scope="col" className={`${th} w-[150px]`}>Result</th>
+                        <th scope="col" className="w-11"><span className="sr-only">Menu</span></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -45,7 +47,7 @@ export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDev
                         const isOpen = node.group ? open.has(node.key) : !closed.has(node.key);
                         const name = nodeName(node);
                         return (
-                            <tr key={node.key} className={`border-b border-white/[0.05] last:border-0 ${!node.group && selected === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
+                            <tr key={node.key} onContextMenu={node.group ? undefined : rowMenu(menu, d)} className={`group border-b border-white/[0.05] last:border-0 ${!node.group && (selected === d.id || menu.openFor === d.id) ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
                                 <th scope="row" className="px-3 py-2 text-left align-middle text-sm font-normal">
                                     <div className="flex min-w-0 items-center gap-2" style={{ paddingLeft: level * 20 }}>
                                         {folds ? (
@@ -78,6 +80,7 @@ export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDev
                                 </td>
                                 <td className={`${td} break-words`}>{node.group ? (d.found ? `On ${d.found.device.name}` : 'Not found') : foundText(d)}</td>
                                 <td className={td}><ResultPills device={d} /></td>
+                                <RowMenuCell menu={menu} device={node.group ? null : d} />
                             </tr>
                         );
                     })}

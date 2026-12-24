@@ -4,12 +4,11 @@ import '@xyflow/react/dist/style.css';
 import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
 import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
 import { useTheme } from '../../../lib/theme';
-import { TraceModal } from '../../topology/components/TraceModal';
 import type { CheckedDevice, CheckResult, Scope } from '../api/topologies';
 import { GAP_Y, H, INDENT, layout, W, type Box } from '../lib/diagram';
-import { placeOf, rememberPlace, scopeUrl, type Step } from '../lib/scope';
-import { buildTree, extraLinks, extraText, nodeName, type TreeNode } from '../lib/tree';
-import { DiagramMenu } from './DiagramMenu';
+import { placeOf, rememberPlace, type Step } from '../lib/scope';
+import { buildTree, countBehind, extraLinks, extraText, nodeName, type TreeNode } from '../lib/tree';
+import { useDeviceMenu } from './DeviceMenu';
 import { DeviceCard, LineCard } from './HoverCards';
 import { FindDevice } from './FindDevice';
 import { ExtraIcon, ResultPill } from './ResultPill';
@@ -74,6 +73,8 @@ interface Props {
     onSelect: (id: number | null) => void;
     scope: Scope;
     trail: Step[];
+    /** A device to open on, centred: "Show on diagram" in the tables. */
+    focus?: number | null;
 }
 
 /** The network as found, drawn as boxes and lines. Selecting a wrong device also draws where it's recorded. */
@@ -85,12 +86,21 @@ export function TopologyDiagram(props: Props) {
     );
 }
 
-function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
+/** The folded run a device is hidden in, if it is. */
+function runOf(boxes: Box[], id: number): string | undefined {
+    return boxes.some((b) => b.node.key === String(id)) ? undefined : boxes.find((b) => b.node.group?.some((d) => d.id === id))?.node.key;
+}
+
+function Diagram({ devices, selected, onSelect, scope, trail, focus = null }: Props) {
     const theme = useTheme();
     const { fitView, getViewport, setCenter, setViewport, zoomIn, zoomOut } = useReactFlow();
     const pane = useRef<HTMLDivElement>(null);
     const [start] = useState(() => placeOf(scope));
-    const [open, setOpen] = useState<ReadonlySet<string>>(start?.open ?? new Set());
+    const [open, setOpen] = useState<ReadonlySet<string>>(() => {
+        const was = start?.open ?? new Set<string>();
+        const run = focus === null ? undefined : runOf(layout(buildTree(devices, was)), focus);
+        return run ? new Set(was).add(run) : was;
+    });
     const boxes = useMemo(() => layout(buildTree(devices, open)), [devices, open]);
     const byKey = useMemo(() => new Map(boxes.map((b) => [b.node.key, b])), [boxes]);
     const nodes = useMemo<TopoNode[]>(
@@ -104,11 +114,10 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
         })),
         [boxes, selected, open],
     );
-    const behind = useBehind(devices);
+    const behind = useMemo(() => countBehind(devices), [devices]);
 
     const [hover, setHover] = useState<Hover | null>(null);
-    const [menu, setMenu] = useState<{ device: CheckedDevice; x: number; y: number } | null>(null);
-    const [tracing, setTracing] = useState<CheckedDevice | null>(null);
+    const menu = useDeviceMenu({ devices, scope, trail, view: 'diagram' });
     const pointer = useRef<{ x: number; y: number } | null>(null);
 
     // The card for whatever is under the pointer (a touch has none: a tap opens the side panel).
@@ -159,7 +168,7 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
         if (dx || dy) void setViewport({ x: v.x + dx, y: v.y + dy, zoom: v.zoom }, { duration: 200 });
     }, [getViewport, setViewport]);
     // A device picked in the search is centred instead, close enough to read.
-    const [found, setFound] = useState<{ id: number; until: number } | null>(null);
+    const [found, setFound] = useState(() => (focus === null ? null : { id: focus, until: Date.now() + 800 }));
     useEffect(() => {
         const b = keep.current;
         if (!b || paneWidth === 0) return;
@@ -171,8 +180,8 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
     }, [selected, paneWidth, found, reveal, setCenter, getViewport]);
     const find = (id: number) => {
         // It may be inside a folded run.
-        const run = byKey.has(String(id)) ? undefined : boxes.find((b) => b.node.group?.some((d) => d.id === id));
-        if (run) setOpen(new Set(open).add(run.node.key));
+        const run = runOf(boxes, id);
+        if (run) setOpen(new Set(open).add(run));
         // Selecting it opens the side panel, which narrows the diagram a moment later: centre again then.
         setFound({ id, until: Date.now() + 800 });
         onSelect(id);
@@ -199,10 +208,8 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
     const save = useCallback(() => rememberPlace(scope, { viewport: getViewport(), open }), [scope, getViewport, open]);
     useEffect(save, [save]);
 
-    const hovered = hover && !menu && !tracing ? byKey.get(hover.key) : undefined;
+    const hovered = hover && !menu.busy ? byKey.get(hover.key) : undefined;
     const limit = selected !== null && pane.current ? pane.current.getBoundingClientRect().right : window.innerWidth;
-    const narrowTo = (d: CheckedDevice) =>
-        (behind.get(d.id) ?? 0) > 0 && !(scope.kind === 'device' && scope.id === d.id) ? scopeUrl({ kind: 'device', id: d.id }, [...trail, scope].slice(-10), 'diagram') : null;
 
     return (
         <div className="flex h-full min-h-[420px] flex-col gap-3">
@@ -246,12 +253,12 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
                         e.preventDefault();
                         if (n.data.box.node.group) return;
                         setHover(null);
-                        setMenu({ device: n.data.box.node.device, x: e.clientX, y: e.clientY });
+                        menu.open(n.data.box.node.device, e.clientX, e.clientY);
                     }}
                     onPaneClick={() => onSelect(null)}
                     onMoveStart={() => setHover(null)}
                     onMoveEnd={() => { save(); look(); }}
-                    fitView={!start}
+                    fitView={!start && focus === null}
                     fitViewOptions={FIT}
                     defaultViewport={start?.viewport}
                     minZoom={0.1}
@@ -276,22 +283,9 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
             ) : (
                 <DeviceCard node={hovered.node} behind={behind.get(hovered.node.device.id) ?? 0} at={hover.at} limit={limit} />
             ))}
-            {menu && <DiagramMenu key={menu.device.id} {...menu} narrowTo={narrowTo(menu.device)} onTrace={() => setTracing(menu.device)} onClose={() => setMenu(null)} />}
-            {tracing?.mgmt_ip && <TraceModal deviceId={tracing.id} deviceName={tracing.name} targetIp={tracing.mgmt_ip} onClose={() => setTracing(null)} />}
+            {menu.element}
         </div>
     );
-}
-
-/** How many devices are behind each one, all the way down. */
-function useBehind(devices: CheckedDevice[]): Map<number, number> {
-    return useMemo(() => {
-        const up = new Map(devices.map((d) => [d.id, d.tree_parent_id]));
-        const out = new Map<number, number>();
-        for (const d of devices) {
-            for (let p = d.tree_parent_id, i = 0; p != null && up.has(p) && i < 100; p = up.get(p) ?? null, i++) out.set(p, (out.get(p) ?? 0) + 1);
-        }
-        return out;
-    }, [devices]);
 }
 
 /** Zoom and fit, placed and looking like the geo map's (GeoZoomControls). */
