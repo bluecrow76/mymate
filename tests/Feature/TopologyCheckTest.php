@@ -409,6 +409,7 @@ class TopologyCheckTest extends TestCase
 
     public function test_the_api_adds_what_is_known_about_devices_and_ports(): void
     {
+        $this->freezeTime();
         $bay = $this->bay('Bay 1', '19');
         $this->link($bay, '50', $this->mdf, '19');
         $bay->forceFill(['vendor' => 'Acme', 'model' => 'S24', 'rtt_ms' => 1.5, 'loss_pct' => 0, 'uptime_seconds' => 3600, 'uptime_at' => now()])->save();
