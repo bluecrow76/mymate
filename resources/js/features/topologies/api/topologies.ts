@@ -15,6 +15,31 @@ export interface DeviceRef {
     device_type: DeviceType;
 }
 
+/** What a port is doing, from the last poll. In and out are as the port's own device counts them. */
+export interface PortInfo {
+    description: string | null;
+    status: string | null;
+    speed_mbps: number | null;
+    bps_in: number | null;
+    bps_out: number | null;
+}
+
+/** The latest readings and hardware details, null where unknown. */
+export interface Facts {
+    vendor: string | null;
+    model: string | null;
+    os_version: string | null;
+    rtt_ms: number | null;
+    loss_pct: number | null;
+    cpu_pct: number | null;
+    mem_used_pct: number | null;
+    temp_c: number | null;
+    uptime_seconds: number | null;
+    uptime_at: string | null;
+    last_change: string | null;
+    paused_at: string | null;
+}
+
 export interface CheckedDevice {
     id: number;
     name: string;
@@ -31,8 +56,9 @@ export interface CheckedDevice {
         links: { id: number; device: DeviceRef | null; far_port: string | null; own_port: string | null }[];
     };
     /** Where the network shows it. `sure` is false when it only fits what's recorded. */
-    found: { device: DeviceRef; port: string | null; own_port: string | null; sure: boolean; reads: number } | null;
+    found: { device: DeviceRef; port: string | null; own_port: string | null; port_info: PortInfo | null; own_port_info: PortInfo | null; sure: boolean; reads: number } | null;
     virtual: boolean;
+    facts: Facts;
     evidence: { title: string; detail: string | null; at: string | null }[];
     tree_parent_id: number | null;
 }
@@ -41,6 +67,8 @@ export type Counts = Record<CheckResult, number>;
 
 export interface TopologyCheck {
     name: string;
+    /** The wider checks this one was narrowed from, outermost first. */
+    trail: (Scope & { name: string })[];
     devices: CheckedDevice[];
     /** What keeps the check from being complete. */
     limits: { device: DeviceRef | null; title: string; detail: string }[];
@@ -68,9 +96,10 @@ export function useTopologies(by: 'sites' | 'maps', enabled = true) {
     });
 }
 
-export function useTopologyCheck(scope: Scope) {
+export function useTopologyCheck(scope: Scope, trail: string) {
     return useQuery({
-        queryKey: ['topologies', 'check', scope.kind, scope.id],
-        queryFn: async (): Promise<TopologyCheck> => (await apiClient.get<{ data: TopologyCheck }>('/topologies/check', { params: { [scope.kind]: scope.id } })).data.data,
+        queryKey: ['topologies', 'check', scope.kind, scope.id, trail],
+        refetchInterval: 60_000, // the devices' status and readings
+        queryFn: async (): Promise<TopologyCheck> => (await apiClient.get<{ data: TopologyCheck }>('/topologies/check', { params: { [scope.kind]: scope.id, trail: trail || undefined } })).data.data,
     });
 }

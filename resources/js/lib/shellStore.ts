@@ -155,6 +155,13 @@ const initialView: View = typeof window !== 'undefined' ? pathToView(window.loca
 // A map named in the URL wins over the one remembered in this browser.
 const initialMapId: number | null = typeof window !== 'undefined' ? mapIdFromPath(window.location.pathname) : null;
 
+/** A device a /maps/{id}?device={id} link asked to have selected, taken by lib/mapFocus. The query is dropped once read. */
+export const initialMapDevice: { mapId: number; deviceId: number } | null = (() => {
+    if (initialMapId === null) return null;
+    const id = new URLSearchParams(window.location.search).get('device') ?? '';
+    return /^\d+$/.test(id) ? { mapId: initialMapId, deviceId: Number(id) } : null;
+})();
+
 // The last map a URL asked for (a bookmark, a pasted link, Back/Forward) that hasn't been checked
 // against the map list yet. useMapRoute reports it if it's gone or not visible to this user - as
 // opposed to a stale id remembered in this browser, which falls back to the default quietly.

@@ -2154,6 +2154,7 @@ paths:
         - { name: site, in: query, schema: { type: integer } }
         - { name: map, in: query, schema: { type: integer } }
         - { name: device, in: query, schema: { type: integer } }
+        - { name: trail, in: query, schema: { type: string, example: "site.3,device.41" }, description: "The wider checks this one was narrowed from, outermost first (at most 10); returned with their names" }
       responses:
         "200":
           description: Every device with what's recorded, what was found and the evidence.
@@ -2166,6 +2167,9 @@ paths:
                     type: object
                     properties:
                       name: { type: string, description: "The site's, map's or device's name" }
+                      trail:
+                        type: array
+                        items: { type: object, properties: { kind: { type: string, enum: [site, map, device] }, id: { type: integer }, name: { type: string } } }
                       devices: { type: array, items: { $ref: "#/components/schemas/TopologyDevice" } }
                       limits:
                         type: array
@@ -4098,6 +4102,14 @@ components:
         id: { type: integer }
         name: { type: string }
         device_type: { type: string }
+    TopologyPort:
+      type: object
+      properties:
+        description: { type: string, nullable: true }
+        status: { type: string, nullable: true, enum: [up, down] }
+        speed_mbps: { type: integer, nullable: true }
+        bps_in: { type: integer, nullable: true }
+        bps_out: { type: integer, nullable: true }
     TopologyDevice:
       type: object
       properties:
@@ -4130,9 +4142,27 @@ components:
             device: { $ref: "#/components/schemas/TopologyDeviceRef" }
             port: { type: string, nullable: true }
             own_port: { type: string, nullable: true }
+            port_info: { allOf: [ { $ref: "#/components/schemas/TopologyPort" } ], nullable: true }
+            own_port_info: { allOf: [ { $ref: "#/components/schemas/TopologyPort" } ], nullable: true }
             sure: { type: boolean, description: "False when it only fits what's recorded" }
             reads: { type: integer, description: "How many reads in a row agree" }
         virtual: { type: boolean }
+        facts:
+          type: object
+          description: The latest readings and hardware details, null where unknown.
+          properties:
+            vendor: { type: string, nullable: true }
+            model: { type: string, nullable: true }
+            os_version: { type: string, nullable: true }
+            rtt_ms: { type: number, nullable: true }
+            loss_pct: { type: number, nullable: true }
+            cpu_pct: { type: number, nullable: true }
+            mem_used_pct: { type: number, nullable: true }
+            temp_c: { type: number, nullable: true }
+            uptime_seconds: { type: integer, nullable: true }
+            uptime_at: { type: string, format: date-time, nullable: true }
+            last_change: { type: string, format: date-time, nullable: true }
+            paused_at: { type: string, format: date-time, nullable: true }
         evidence:
           type: array
           items:

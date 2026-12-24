@@ -10,7 +10,7 @@ import { ResultPill } from './ResultPill';
 export function EvidencePanel({ device: d, onClose }: { device: CheckedDevice; onClose: () => void }) {
     const todo = fixes(d);
     return (
-        <aside aria-label={`Why: ${d.name}`} className={`${card} sticky top-0 flex w-full flex-col gap-4 lg:w-[340px] lg:shrink-0`}>
+        <aside aria-label={`Why: ${d.name}`} className={`${card} sticky top-0 flex w-full flex-col gap-4 lg:max-h-full lg:w-[340px] lg:shrink-0 lg:overflow-y-auto`}>
             <div className="flex items-start justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <h2 className="text-sm font-bold text-white">{d.name}</h2>

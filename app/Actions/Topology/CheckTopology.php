@@ -167,11 +167,38 @@ class CheckTopology
         $counts = array_fill_keys([TopologyCheck::TOP, TopologyCheck::VERIFIED, TopologyCheck::WRONG, TopologyCheck::INCOMPLETE, TopologyCheck::UNVERIFIED], 0);
         foreach ($rows as &$r) {
             $counts[$r['result']]++;
+            $r['facts'] = $this->facts($r['id'], $iso);
             $r['evidence'] = array_map(fn (array $e) => [...$e, 'at' => $iso($e['at'])], $r['evidence']);
         }
         unset($r);
 
         return ['devices' => $rows, 'limits' => $limits, 'counts' => $counts, 'read_from' => $iso($from), 'read_to' => $iso($to)];
+    }
+
+    /**
+     * What else My Mate knows about a device, for the diagram's hover card.
+     *
+     * @param  callable(?string): ?string  $iso
+     * @return array<string, mixed>
+     */
+    private function facts(int $id, callable $iso): array
+    {
+        $d = $this->devices()[$id];
+
+        return [
+            'vendor' => $d->vendor,
+            'model' => $d->model,
+            'os_version' => $d->os_version,
+            'rtt_ms' => $d->rtt_ms,
+            'loss_pct' => $d->loss_pct,
+            'cpu_pct' => $d->cpu_pct,
+            'mem_used_pct' => $d->mem_used_pct,
+            'temp_c' => $d->temp_c,
+            'uptime_seconds' => $d->uptime_seconds,
+            'uptime_at' => $iso($d->uptime_at),
+            'last_change' => $iso($d->last_change),
+            'paused_at' => $iso($d->paused_at),
+        ];
     }
 
     private function group(string $key): TopologyCheck
@@ -202,7 +229,7 @@ class CheckTopology
             group: $key,
             fdb: DB::table('fdb_entries')->whereIn('device_id', $ids)->where('seen_at', '>=', $since)->get(['device_id', 'interface_id', 'mac', 'seen_at']),
             arp: DB::table('arp_entries')->whereIn('device_id', $ids)->where('seen_at', '>=', $since)->get(['device_id', 'ip', 'mac']),
-            ports: DB::table('interfaces')->whereIn('device_id', $all)->get(['id', 'device_id', 'if_index', 'name', 'description', 'oper_status'])->keyBy('id')->all(),
+            ports: DB::table('interfaces')->whereIn('device_id', $all)->get(['id', 'device_id', 'if_index', 'name', 'description', 'oper_status', 'speed_mbps', 'bps_in', 'bps_out'])->keyBy('id')->all(),
             links: $links,
             // Only what the latest read reported: an unplugged cable's row stays behind as history.
             neighbors: DB::table('neighbor_sightings as n')->join('devices as d', 'd.id', '=', 'n.device_id')
@@ -272,6 +299,7 @@ class CheckTopology
     private function devices(): Collection
     {
         return $this->devices ??= Device::withoutGlobalScopes()->toBase()
-            ->get(['id', 'name', 'alias', 'mgmt_ip', 'device_type', 'status', 'monitored', 'poll_method', 'agent_id', 'parent_device_id', 'lldp_chassis_id'])->keyBy('id');
+            ->get(['id', 'name', 'alias', 'mgmt_ip', 'device_type', 'status', 'monitored', 'poll_method', 'agent_id', 'parent_device_id', 'lldp_chassis_id',
+                'vendor', 'model', 'os_version', 'rtt_ms', 'loss_pct', 'cpu_pct', 'mem_used_pct', 'temp_c', 'uptime_seconds', 'uptime_at', 'last_change', 'paused_at'])->keyBy('id');
     }
 }

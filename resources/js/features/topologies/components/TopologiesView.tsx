@@ -1,5 +1,5 @@
 import { TreeStructure } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { DevicePicker } from '../../../components/DevicePicker';
 import { navigateTo } from '../../../lib/shellStore';
 import { relativeTime } from '../../../lib/relativeTime';
@@ -7,6 +7,7 @@ import { setQuery, useLocationHref } from '../../device-page/lib/location';
 import { SortTh, type Sort } from '../../sites/components/SortTh';
 import { field, td, th } from '../../sites/lib/ui';
 import { useTopologies, type Counts, type Scope, type TopologyRow } from '../api/topologies';
+import { forgetPlaces, parseTrail } from '../lib/scope';
 import { Segments } from './Segments';
 import { TopologyCheckPage } from './TopologyCheckPage';
 
@@ -20,7 +21,7 @@ export function TopologiesView() {
     const m = url.pathname.match(/^\/topologies\/(site|map|device)\/(\d+)\/?$/i);
     if (m) {
         const scope = { kind: m[1].toLowerCase(), id: Number(m[2]) } as Scope;
-        return <TopologyCheckPage key={`${scope.kind}${scope.id}`} scope={scope} view={url.searchParams.get('view')} />;
+        return <TopologyCheckPage key={`${scope.kind}${scope.id}`} scope={scope} view={url.searchParams.get('view')} trail={parseTrail(url.searchParams.get('trail'))} />;
     }
     return <TopologyList by={url.searchParams.get('by') === 'maps' ? 'maps' : 'sites'} />;
 }
@@ -29,6 +30,7 @@ type Col = 'name' | 'device_count' | 'verified' | 'wrong' | 'incomplete' | 'unve
 
 function TopologyList({ by }: { by: 'sites' | 'maps' }) {
     const { data, isLoading, isError } = useTopologies(by);
+    useEffect(forgetPlaces, []);
     const [text, setText] = useState('');
     const [sort, setSort] = useState<Sort<Col>>({ col: 'wrong', dir: 'desc' });
     const value = (r: TopologyRow) => (sort.col === 'name' ? 0 : sort.col === 'device_count' ? r.device_count : r.counts[sort.col]);

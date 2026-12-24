@@ -407,6 +407,36 @@ class TopologyCheckTest extends TestCase
         $this->assertSame($before, [Device::query()->pluck('parent_device_id', 'id')->all(), Link::query()->count()]);
     }
 
+    public function test_the_api_adds_what_is_known_about_devices_and_ports(): void
+    {
+        $bay = $this->bay('Bay 1', '19');
+        $this->link($bay, '50', $this->mdf, '19');
+        $bay->forceFill(['vendor' => 'Acme', 'model' => 'S24', 'rtt_ms' => 1.5, 'loss_pct' => 0, 'uptime_seconds' => 3600, 'uptime_at' => now()])->save();
+        NetworkInterface::where('device_id', $this->mdf->id)->where('name', '19')->update(['description' => 'To bay 1', 'speed_mbps' => 1000, 'bps_in' => 5_000_000, 'bps_out' => 7_000_000]);
+        $this->actingAs(User::factory()->create());
+
+        $rows = collect($this->getJson("/api/topologies/check?site={$this->site->id}")->assertOk()->json('data.devices'))->keyBy('id');
+
+        $this->assertSame(['Acme', 'S24', 1.5, 3600], [$rows[$bay->id]['facts']['vendor'], $rows[$bay->id]['facts']['model'], $rows[$bay->id]['facts']['rtt_ms'], $rows[$bay->id]['facts']['uptime_seconds']]);
+        $this->assertSame(now()->toIso8601String(), $rows[$bay->id]['facts']['uptime_at']);
+        $this->assertEquals(['description' => 'To bay 1', 'status' => 'up', 'speed_mbps' => 1000, 'bps_in' => 5_000_000, 'bps_out' => 7_000_000], $rows[$bay->id]['found']['port_info']);
+        $this->assertSame('up', $rows[$bay->id]['found']['own_port_info']['status']);
+        $this->assertNull($rows[$this->router->id]['found']);
+    }
+
+    public function test_the_api_names_the_trail_a_check_was_narrowed_from(): void
+    {
+        $this->actingAs(User::factory()->create());
+        $url = "/api/topologies/check?device={$this->mdf->id}&trail=";
+
+        $this->getJson("{$url}site.{$this->site->id},device.999999,device.{$this->router->id}")->assertOk()->assertJsonPath('data.trail', [
+            ['kind' => 'site', 'id' => $this->site->id, 'name' => 'Riverside Warehouse'],
+            ['kind' => 'device', 'id' => $this->router->id, 'name' => 'Router'],
+        ]);
+        $this->getJson("/api/topologies/check?device={$this->mdf->id}")->assertOk()->assertJsonPath('data.trail', []);
+        $this->getJson("{$url}user.1")->assertUnprocessable();
+    }
+
     public function test_a_restricted_operator_is_refused(): void
     {
         $user = User::factory()->create();

@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { ArrowLeft, ArrowsClockwise, WarningCircle } from '@phosphor-icons/react';
+import { Fragment, useCallback, useState } from 'react';
+import { ArrowsClockwise, CaretRight, WarningCircle } from '@phosphor-icons/react';
 import { navigateTo } from '../../../lib/shellStore';
 import { relativeTime } from '../../../lib/relativeTime';
 import { setQuery } from '../../device-page/lib/location';
 import { quietBtn } from '../../sites/lib/ui';
 import { useTopologyCheck, type Scope, type TopologyCheck } from '../api/topologies';
+import { scopeUrl, trailText, type Step } from '../lib/scope';
 import { EvidencePanel } from './EvidencePanel';
 import { ProblemsTable } from './ProblemsTable';
 import { CountPills } from './ResultPill';
@@ -17,23 +18,24 @@ type Tab = 'tree' | 'diagram' | 'problems';
 const isTab = (v: string | null): v is Tab => v === 'diagram' || v === 'problems';
 
 /** One site, map, or everything below a device: its tree, a diagram of it, and its problems. */
-export function TopologyCheckPage({ scope, view }: { scope: Scope; view: string | null }) {
-    const { data, isLoading, isError, isFetching, refetch } = useTopologyCheck(scope);
+export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: string | null; trail: Step[] }) {
+    const { data, isLoading, isError, isFetching, refetch } = useTopologyCheck(scope, trailText(trail));
     const [selected, setSelected] = useState<number | null>(null);
     const tab: Tab = isTab(view) ? view : 'tree';
     const device = data?.devices.find((d) => d.id === selected);
     const problems = data ? data.counts.wrong + data.counts.incomplete + data.counts.unverified : 0;
-    const Body = { tree: TreeTable, diagram: TopologyDiagram, problems: ProblemsTable }[tab];
+    const Table = tab === 'problems' ? ProblemsTable : TreeTable;
+    const toggle = useCallback((id: number) => setSelected((s) => (s === id ? null : id)), []);
+    // The diagram takes the wheel, so it fills the window instead of the page scrolling under it.
+    const fill = tab === 'diagram' && !!data && data.devices.length > 0;
 
     return (
         <div className="h-full overflow-y-auto p-6 lg:p-8">
-            <div className="animate-rise space-y-4">
-                <button type="button" onClick={() => navigateTo(scope.kind === 'map' ? '/topologies?by=maps' : '/topologies')} className="inline-flex items-center gap-1.5 text-xs text-white/60 hover:text-white">
-                    <ArrowLeft className="h-3.5 w-3.5" /> Topologies
-                </button>
+            <div className={`animate-rise flex flex-col gap-4 ${fill ? 'min-h-full lg:h-full lg:min-h-[640px]' : ''}`}>
+                <Trail scope={scope} name={data?.name} steps={data?.trail ?? []} view={view} />
                 <header className="flex flex-wrap items-center justify-between gap-3">
                     <h1 className="text-lg font-bold tracking-tight text-white">
-                        {scope.kind === 'device' && data ? `Below ${data.name}` : (data?.name ?? 'Topology')}
+                        {scope.kind === 'device' && data ? `${data.name} and what's behind it` : (data?.name ?? 'Topology')}
                     </h1>
                     <div className="flex flex-wrap items-center gap-3">
                         {data && <span className="text-xs text-white/60">{data.devices.length} {data.devices.length === 1 ? 'device' : 'devices'}{readTimes(data)}</span>}
@@ -48,18 +50,24 @@ export function TopologyCheckPage({ scope, view }: { scope: Scope; view: string 
                     <>
                         <CountPills counts={data.counts} />
                         <Limits limits={data.limits} />
+                        <div>
                         <Segments
                             label="View"
                             value={tab}
                             onChange={(v) => setQuery({ view: v === 'tree' ? null : v })}
                             options={[{ value: 'tree', label: 'Tree' }, { value: 'diagram', label: 'Diagram' }, { value: 'problems', label: `Problems ${problems}` }]}
                         />
+                        </div>
                         {data.devices.length === 0 ? (
                             <p className="text-sm text-white/70">There are no devices here to check.</p>
                         ) : (
-                            <div className="flex flex-wrap items-start gap-5 lg:flex-nowrap">
-                                <div className="min-w-0 flex-1 basis-full lg:basis-0">
-                                    <Body devices={data.devices} selected={selected} onSelect={(id) => setSelected((s) => (s === id ? null : id))} />
+                            <div className={`flex flex-wrap items-start gap-5 lg:flex-nowrap ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
+                                <div className={`min-w-0 flex-1 basis-full lg:basis-0 ${fill ? 'h-[70vh] lg:h-full' : ''}`}>
+                                    {fill ? (
+                                        <TopologyDiagram devices={data.devices} selected={selected} onSelect={setSelected} scope={scope} trail={trail} />
+                                    ) : (
+                                        <Table devices={data.devices} selected={selected} onSelect={toggle} />
+                                    )}
                                 </div>
                                 {device && <EvidencePanel device={device} onClose={() => setSelected(null)} />}
                             </div>
@@ -68,6 +76,33 @@ export function TopologyCheckPage({ scope, view }: { scope: Scope; view: string 
                 )}
             </div>
         </div>
+    );
+}
+
+/** Topologies, the wider checks this one was narrowed from, and this one. Real links, so they open in a new tab too. */
+function Trail({ scope, name, steps, view }: { scope: Scope; name: string | undefined; steps: TopologyCheck['trail']; view: string | null }) {
+    const list = (steps[0] ?? scope).kind === 'map' ? '/topologies?by=maps' : '/topologies';
+    const links = [{ url: list, name: 'Topologies' }, ...steps.map((s, i) => ({ url: scopeUrl(s, steps.slice(0, i), view), name: s.name }))];
+    return (
+        <nav aria-label="Where this is" className="flex flex-wrap items-center gap-1.5 text-xs text-white/60">
+            {links.map((l) => (
+                <Fragment key={l.url}>
+                    <a
+                        href={l.url}
+                        onClick={(e) => {
+                            if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                            e.preventDefault();
+                            navigateTo(l.url);
+                        }}
+                        className="rounded hover:text-white hover:underline"
+                    >
+                        {l.name}
+                    </a>
+                    <CaretRight className="h-3 w-3 text-white/35" aria-hidden="true" />
+                </Fragment>
+            ))}
+            <span aria-current="page" className="text-white/85">{name ?? '…'}</span>
+        </nav>
     );
 }
 

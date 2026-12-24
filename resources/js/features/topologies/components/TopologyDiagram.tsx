@@ -1,70 +1,18 @@
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Minus, Plus } from '@phosphor-icons/react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore, ViewportPortal, type Node, type NodeProps } from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
 import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
-import type { CheckedDevice } from '../api/topologies';
+import { useContrast, useTheme } from '../../../lib/theme';
+import { TraceModal } from '../../topology/components/TraceModal';
+import type { CheckedDevice, CheckResult, Scope } from '../api/topologies';
+import { GAP_Y, H, INDENT, layout, W, type Box } from '../lib/diagram';
+import { placeOf, rememberPlace, scopeUrl, type Step } from '../lib/scope';
 import { buildTree, nodeName, type TreeNode } from '../lib/tree';
+import { DiagramMenu } from './DiagramMenu';
+import { DeviceCard, LineCard } from './HoverCards';
+import { FindDevice } from './FindDevice';
 import { ResultPill } from './ResultPill';
-
-const W = 184;
-const H = 66;
-const GAP_X = 18;
-const GAP_Y = 74;
-/** More childless devices than this under one parent stand in a column instead of a row. */
-const ROW_MAX = 3;
-const STACK_GAP = 24;
-const INDENT = 22;
-const ZOOMS = [0.4, 0.55, 0.7, 0.85, 1];
-
-interface Box {
-    node: TreeNode;
-    x: number;
-    y: number;
-    up: Box | null;
-    /** In a column under its parent, joined to a line down the column's left side. */
-    stacked: boolean;
-}
-
-/**
- * Each parent centred over its children. A lot of childless ones go in a column, or a switch with
- * fourteen phones would push everything else off the screen.
- */
-function layout(tree: TreeNode[]): { boxes: Box[]; width: number; height: number } {
-    const boxes: Box[] = [];
-    let next = 0;
-    let bottom = 0;
-    const put = (node: TreeNode, y: number, up: Box | null): Box => {
-        const box: Box = { node, x: 0, y, up, stacked: false };
-        boxes.push(box);
-        bottom = Math.max(bottom, y + H);
-        const below = y + H + GAP_Y;
-        const leaves = node.children.filter((c) => c.children.length === 0);
-        const stack = leaves.length > ROW_MAX ? leaves : [];
-        const kids: Box[] = [];
-        if (stack.length > 0) {
-            const x = next;
-            stack.forEach((c, i) => {
-                const top = below + i * (H + STACK_GAP);
-                boxes.push({ node: c, x: x + INDENT, y: top, up: box, stacked: true });
-                bottom = Math.max(bottom, top + H);
-            });
-            next += INDENT + W + GAP_X;
-            // The column hangs under the parent's middle like any other child.
-            kids.push({ node, x: x + INDENT - W / 2 - INDENT / 2, y: below, up: null, stacked: false });
-        }
-        for (const c of node.children) if (!stack.includes(c)) kids.push(put(c, below, box));
-        if (stack.length > 0 && kids.length === 1) {
-            box.x = kids[0].x + W / 2 + INDENT / 2;
-        } else if (kids.length === 0) {
-            box.x = next;
-            next += W + GAP_X;
-        } else {
-            box.x = (kids[0].x + kids[kids.length - 1].x) / 2;
-        }
-        return box;
-    };
-    tree.forEach((n) => put(n, 0, null));
-    return { boxes, width: Math.max(W, next - GAP_X), height: bottom };
-}
 
 /** The line to a device's place: how sure that place is, and whether it's what's recorded. */
 function lineLook(d: CheckedDevice): { cls: string; dash?: string } {
@@ -81,115 +29,333 @@ const KEY: { cls: string; dash?: string; text: string }[] = [
     { cls: 'stroke-white/35', dash: '5 5', text: "Can't verify" },
 ];
 
-/** The network as found, drawn as boxes and lines. Selecting a wrong device also draws where it's recorded. */
-export function TopologyDiagram({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
-    const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-    const { boxes, width, height } = useMemo(() => layout(buildTree(devices, open)), [devices, open]);
-    const [zoom, setZoom] = useState(() => (width > 4000 ? 1 : width > 1800 ? 2 : ZOOMS.length - 1));
-    const scale = ZOOMS[zoom];
-    // Open on the top of the network, which on a wide diagram isn't at its left edge.
-    const pane = useRef<HTMLDivElement>(null);
-    const rootX = (boxes[0]?.x ?? 0) + W / 2;
-    useLayoutEffect(() => {
-        if (pane.current) pane.current.scrollLeft = rootX * scale - pane.current.clientWidth / 2 + 24;
-        // eslint-disable-next-line react-hooks/exhaustive-deps -- only on opening and zooming, not when a run is unfolded
-    }, [scale]);
-    const boxOf = useMemo(() => new Map(boxes.filter((b) => !b.node.group).map((b) => [b.node.device.id, b])), [boxes]);
+const MINI: Record<CheckResult, string> = { top: '#64748b', verified: '#34d399', wrong: '#fb7185', incomplete: '#fbbf24', unverified: '#64748b' };
 
-    // Several lines share the way out of a parent; the plain ones go under the coloured ones.
-    const byColour = useMemo(() => {
-        const rank = (b: Box) => ['wrong', 'incomplete'].includes(b.node.device.result) ? 1 : 0;
-        return [...boxes].sort((a, b) => rank(a) - rank(b));
-    }, [boxes]);
+const FIT = { padding: 0.08, maxZoom: 1 };
+/** How far one arrow press pans, in screen pixels: as on the maps. */
+const PAN = 80;
 
-    // Where the selected device's wrong record says it is. One at a time: they cross everything.
-    const wrong = boxes.flatMap((b) => {
-        const d = b.node.device;
-        if (b.node.group || d.id !== selected || d.result !== 'wrong') return [];
-        const said = d.problems.includes('link') ? d.recorded.links[0]?.device?.id : d.problems.includes('parent') ? d.recorded.parent?.id : undefined;
-        const to = said !== undefined ? boxOf.get(said) : undefined;
-        return to ? [{ from: to, to: b }] : [];
-    });
+type TopoNode = Node<{ box: Box; on: boolean; open: boolean }, 'topo'>;
 
-    const zoomBtn = 'grid h-8 w-8 place-items-center rounded-lg text-white/70 hover:text-white disabled:opacity-40';
+const DeviceBox = memo(function DeviceBox({ data: { box: b, on, open } }: NodeProps<TopoNode>) {
+    const d = b.node.device;
+    const port = !b.node.group && b.up && d.found?.device.id === b.up.node.device.id ? d.found.port : null;
     return (
-        <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-white/70">
-                    {KEY.map((k) => (
-                        <li key={k.text} className="flex items-center gap-2">
-                            <svg width="26" height="4" aria-hidden="true"><line x1="0" y1="2" x2="26" y2="2" strokeWidth="2" strokeDasharray={k.dash} className={k.cls} /></svg>
-                            {k.text}
-                        </li>
-                    ))}
-                </ul>
-                <div role="group" aria-label="Zoom" className="flex items-center rounded-xl bg-white/[0.04] ring-1 ring-white/10">
-                    <button type="button" aria-label="Zoom out" disabled={zoom === 0} onClick={() => setZoom(zoom - 1)} className={zoomBtn}><Minus className="h-4 w-4" /></button>
-                    <span className="w-10 text-center text-xs text-white/70">{Math.round(scale * 100)}%</span>
-                    <button type="button" aria-label="Zoom in" disabled={zoom === ZOOMS.length - 1} onClick={() => setZoom(zoom + 1)} className={zoomBtn}><Plus className="h-4 w-4" /></button>
-                </div>
+        <>
+            {port && (
+                <span className={`pointer-events-none absolute truncate font-mono text-[11px] text-white/70 ${b.stacked ? '-top-[17px] left-0 max-w-[170px]' : '-top-[22px] left-1/2 max-w-[84px] translate-x-1.5'}`}>{port}</span>
+            )}
+            <button
+                type="button"
+                aria-expanded={b.node.group ? open : undefined}
+                className={`flex h-full w-full cursor-pointer flex-col items-start justify-center gap-1 rounded-xl bg-surface-2 px-2.5 text-left ring-1 transition ${on ? 'ring-2 ring-emerald-400' : 'ring-white/15 hover:ring-white/50 focus-visible:ring-2 focus-visible:ring-white/70'}`}
+            >
+                <span className="flex w-full min-w-0 items-center gap-2">
+                    <DeviceTypeBadge type={d.device_type} className="h-5 w-8" />
+                    <span className="truncate text-[13px] font-semibold text-white">{nodeName(b.node)}</span>
+                </span>
+                {!b.node.group && <span className="w-full truncate font-mono text-xs text-white/80">{d.mgmt_ip ?? 'No IP'}</span>}
+                <ResultPill device={d} />
+            </button>
+        </>
+    );
+});
+
+const nodeTypes = { topo: DeviceBox };
+
+type Hover = { kind: 'device' | 'line'; key: string; at: DOMRect };
+
+interface Props {
+    devices: CheckedDevice[];
+    selected: number | null;
+    onSelect: (id: number | null) => void;
+    scope: Scope;
+    trail: Step[];
+}
+
+/** The network as found, drawn as boxes and lines. Selecting a wrong device also draws where it's recorded. */
+export function TopologyDiagram(props: Props) {
+    return (
+        <ReactFlowProvider>
+            <Diagram {...props} />
+        </ReactFlowProvider>
+    );
+}
+
+function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
+    const theme = useTheme();
+    const { fitView, getViewport, setCenter, setViewport, zoomIn, zoomOut } = useReactFlow();
+    const pane = useRef<HTMLDivElement>(null);
+    const [start] = useState(() => placeOf(scope));
+    const [open, setOpen] = useState<ReadonlySet<string>>(start?.open ?? new Set());
+    const boxes = useMemo(() => layout(buildTree(devices, open)), [devices, open]);
+    const byKey = useMemo(() => new Map(boxes.map((b) => [b.node.key, b])), [boxes]);
+    const nodes = useMemo<TopoNode[]>(
+        () => boxes.map((b) => ({
+            id: b.node.key,
+            type: 'topo',
+            position: { x: b.x, y: b.y },
+            width: W,
+            height: H,
+            data: { box: b, on: !b.node.group && b.node.device.id === selected, open: open.has(b.node.key) },
+        })),
+        [boxes, selected, open],
+    );
+    const behind = useBehind(devices);
+
+    const [hover, setHover] = useState<Hover | null>(null);
+    const [menu, setMenu] = useState<{ device: CheckedDevice; x: number; y: number } | null>(null);
+    const [tracing, setTracing] = useState<CheckedDevice | null>(null);
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+
+    // The card for whatever is under the pointer (a touch has none: a tap opens the side panel).
+    const look = useCallback(() => {
+        const p = pointer.current;
+        const el = p && document.elementFromPoint(p.x, p.y);
+        const hit = el && pane.current?.contains(el) ? el.closest<HTMLElement>('.react-flow__node, [data-line]') : null;
+        const line = hit?.getAttribute('data-line');
+        const key = line ?? hit?.getAttribute('data-id');
+        if (!hit || !key) return setHover(null);
+        // Beside the card itself, or beside the pointer on a line: a line can be as long as the screen.
+        setHover({ kind: line ? 'line' : 'device', key, at: line ? new DOMRect(p!.x, p!.y, 0, 0) : hit.getBoundingClientRect() });
+    }, []);
+
+    // The diagram's keys, as on the maps: + - 0 and the arrows, and Esc to clear the selection.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const at = document.activeElement;
+            if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || (at !== document.body && !pane.current?.contains(at))) return;
+            if (document.querySelector('[role=dialog], [role=menu]')) return;
+            const pan = { ArrowLeft: [PAN, 0], ArrowRight: [-PAN, 0], ArrowUp: [0, PAN], ArrowDown: [0, -PAN] }[e.key];
+            if (e.key === '+' || e.key === '=') void zoomIn({ duration: 200 });
+            else if (e.key === '-' || e.key === '_') void zoomOut({ duration: 200 });
+            else if (e.key === '0') void fitView({ ...FIT, duration: 400 });
+            else if (e.key === 'Escape') onSelect(null);
+            else if (pan) {
+                const v = getViewport();
+                void setViewport({ x: v.x + pan[0], y: v.y + pan[1], zoom: v.zoom }, { duration: e.repeat ? 0 : 120 });
+            } else return;
+            e.preventDefault();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [fitView, getViewport, setViewport, zoomIn, zoomOut, onSelect]);
+
+    // Opening the side panel narrows the diagram: keep the selected device in sight.
+    const paneWidth = useStore((s) => s.width);
+    const selectedBox = selected !== null ? byKey.get(String(selected)) : undefined;
+    const keep = useRef(selectedBox);
+    keep.current = selectedBox;
+    const reveal = useCallback((b: Box) => {
+        const box = pane.current?.getBoundingClientRect();
+        if (!box) return;
+        const v = getViewport();
+        const [left, top] = [b.x * v.zoom + v.x, b.y * v.zoom + v.y];
+        const shift = (from: number, size: number, room: number) => (from < 16 ? 16 - from : from + size > room - 16 ? room - 16 - from - size : 0);
+        const [dx, dy] = [shift(left, W * v.zoom, box.width), shift(top, H * v.zoom, box.height)];
+        if (dx || dy) void setViewport({ x: v.x + dx, y: v.y + dy, zoom: v.zoom }, { duration: 200 });
+    }, [getViewport, setViewport]);
+    // A device picked in the search is centred instead, close enough to read.
+    const [found, setFound] = useState<{ id: number; until: number } | null>(null);
+    useEffect(() => {
+        const b = keep.current;
+        if (!b || paneWidth === 0) return;
+        if (found?.id === b.node.device.id && Date.now() < found.until) {
+            void setCenter(b.x + W / 2, b.y + H / 2, { zoom: Math.max(1, getViewport().zoom), duration: 400 });
+        } else {
+            reveal(b);
+        }
+    }, [selected, paneWidth, found, reveal, setCenter, getViewport]);
+    const find = (id: number) => {
+        // It may be inside a folded run.
+        const run = byKey.has(String(id)) ? undefined : boxes.find((b) => b.node.group?.some((d) => d.id === id));
+        if (run) setOpen(new Set(open).add(run.node.key));
+        // Selecting it opens the side panel, which narrows the diagram a moment later: centre again then.
+        setFound({ id, until: Date.now() + 800 });
+        onSelect(id);
+    };
+
+    // Tabbing through the devices: bring each into view, and show its card as hovering does.
+    const onFocus = (e: FocusEvent) => {
+        const el = (e.target as HTMLElement).closest<HTMLElement>('.react-flow__node');
+        const b = el && byKey.get(el.getAttribute('data-id') ?? '');
+        if (!b || !(e.target as HTMLElement).matches(':focus-visible')) return;
+        reveal(b);
+        window.setTimeout(() => {
+            if (el.contains(document.activeElement)) setHover({ kind: 'device', key: b.node.key, at: el.getBoundingClientRect() });
+        }, 230);
+    };
+
+    const press = (n: TreeNode) => {
+        if (!n.group) return onSelect(n.device.id);
+        const next = new Set(open);
+        if (!next.delete(n.key)) next.add(n.key);
+        setOpen(next);
+        setHover(null);
+    };
+    const save = useCallback(() => rememberPlace(scope, { viewport: getViewport(), open }), [scope, getViewport, open]);
+    useEffect(save, [save]);
+
+    const hovered = hover && !menu && !tracing ? byKey.get(hover.key) : undefined;
+    const limit = selected !== null && pane.current ? pane.current.getBoundingClientRect().right : window.innerWidth;
+    const narrowTo = (d: CheckedDevice) =>
+        (behind.get(d.id) ?? 0) > 0 && !(scope.kind === 'device' && scope.id === d.id) ? scopeUrl({ kind: 'device', id: d.id }, [...trail, scope].slice(-10), 'diagram') : null;
+
+    return (
+        <div className="flex h-full min-h-[420px] flex-col gap-3">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-white/70">
+                {KEY.map((k) => (
+                    <li key={k.text} className="flex items-center gap-2">
+                        <svg width="26" height="4" aria-hidden="true"><line x1="0" y1="2" x2="26" y2="2" strokeWidth="2" strokeDasharray={k.dash} className={k.cls} /></svg>
+                        {k.text}
+                    </li>
+                ))}
+            </ul>
+            <div
+                ref={pane}
+                role="region"
+                aria-label="Topology diagram"
+                className="relative min-h-0 flex-1 overflow-hidden rounded-2xl bg-white/[0.02] ring-1 ring-white/[0.06]"
+                onPointerMove={(e) => {
+                    if (e.pointerType === 'touch' || e.buttons !== 0) return;
+                    pointer.current = { x: e.clientX, y: e.clientY };
+                    look();
+                }}
+                onPointerLeave={() => { pointer.current = null; setHover(null); }}
+                onFocus={onFocus}
+                onBlur={() => setHover(null)}
+            >
+                <ReactFlow
+                    className="!absolute inset-0"
+                    nodes={nodes}
+                    edges={[]}
+                    nodeTypes={nodeTypes}
+                    proOptions={{ hideAttribution: true }}
+                    // The page only looks: nothing moves, connects or gets deleted.
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    nodesFocusable={false}
+                    elementsSelectable={false}
+                    deleteKeyCode={null}
+                    selectionKeyCode={null}
+                    onNodeClick={(_, n) => press(n.data.box.node)}
+                    onNodeContextMenu={(e, n) => {
+                        e.preventDefault();
+                        if (n.data.box.node.group) return;
+                        setHover(null);
+                        setMenu({ device: n.data.box.node.device, x: e.clientX, y: e.clientY });
+                    }}
+                    onPaneClick={() => onSelect(null)}
+                    onMoveStart={() => setHover(null)}
+                    onMoveEnd={() => { save(); look(); }}
+                    fitView={!start}
+                    fitViewOptions={FIT}
+                    defaultViewport={start?.viewport}
+                    minZoom={0.1}
+                    colorMode={theme === 'light' ? 'light' : 'dark'}
+                >
+                    <ViewportPortal>
+                        <Lines boxes={boxes} byKey={byKey} selected={selected} hovered={hovered && hover?.kind === 'line' ? hovered.node.key : null} />
+                    </ViewportPortal>
+                    <ZoomPill />
+                    <Panel position="top-right" className="!m-4"><FindDevice devices={devices} onFind={find} /></Panel>
+                    <MiniMap
+                        pannable
+                        zoomable
+                        className="mm-minimap !hidden !rounded-xl !bg-white/[0.03] !ring-1 !ring-white/10 lg:!block"
+                        maskColor={theme === 'light' ? 'rgba(255,255,255,0.6)' : 'rgba(0,0,0,0.6)'}
+                        nodeColor={(n) => MINI[(n as TopoNode).data.box.node.device.result]}
+                    />
+                </ReactFlow>
             </div>
-            <div ref={pane} tabIndex={0} role="region" aria-label="Topology diagram" className="max-h-[75vh] overflow-auto rounded-2xl bg-white/[0.02] p-6 ring-1 ring-white/[0.06]">
-                <div className="mx-auto" style={{ width: width * scale, height: height * scale }}>
-                    <div className="relative origin-top-left" style={{ width, height, transform: `scale(${scale})` }}>
-                        <svg width={width} height={height} className="absolute inset-0 overflow-visible" fill="none" strokeWidth="2" aria-hidden="true">
-                            {/* A column's shared line is plain: only each device's own short line says how it fared. */}
-                            {[...new Map(boxes.filter((b) => b.up && b.stacked).map((b) => [b.up, b])).values()].map((last) => {
-                                const up = last.up!;
-                                return <path key={`c${last.node.key}`} d={`M${up.x + W / 2} ${up.y + H}V${up.y + H + GAP_Y / 2}H${last.x - INDENT / 2}V${last.y + H / 2}`} className="stroke-white/35" />;
-                            })}
-                            {byColour.map((b) => {
-                                if (!b.up) return null;
-                                const [x1, y1, x2, y2] = [b.up.x + W / 2, b.up.y + H, b.x + W / 2, b.y];
-                                const look = lineLook(b.node.device);
-                                const mid = b.up.y + H + GAP_Y / 2;
-                                const d = b.stacked
-                                    ? `M${b.x - INDENT / 2} ${b.y + H / 2}H${b.x}`
-                                    : `M${x1} ${y1}V${mid}H${x2}V${y2}`;
-                                return <path key={b.node.key} d={d} strokeDasharray={look.dash} className={look.cls} />;
-                            })}
-                            {wrong.map(({ from, to }) => (
-                                <path
-                                    key={`w${to.node.key}`}
-                                    d={`M${from.x + W / 2 + 30} ${from.y + H}C${from.x + W / 2 + 30} ${from.y + H + 60} ${to.x + W - 24} ${to.y - 60} ${to.x + W - 24} ${to.y}`}
-                                    strokeDasharray="5 5"
-                                    className="stroke-rose-400"
-                                />
-                            ))}
-                        </svg>
-                        {boxes.map((b) => {
-                            const d = b.node.device;
-                            const port = !b.node.group && b.up && d.found?.device.id === b.up.node.device.id ? d.found.port : null;
-                            const on = !b.node.group && selected === d.id;
-                            return (
-                                <div key={b.node.key} className="absolute" style={{ left: b.x, top: b.y, width: W, height: H }}>
-                                    {port && (
-                                        <span className={`absolute truncate font-mono text-[11px] text-white/70 ${b.stacked ? '-top-[17px] left-0 max-w-[170px]' : '-top-[22px] left-1/2 max-w-[84px] translate-x-1.5'}`} title={port}>{port}</span>
-                                    )}
-                                    <button
-                                        type="button"
-                                        title={nodeName(b.node)}
-                                        aria-expanded={b.node.group ? open.has(b.node.key) : undefined}
-                                        onClick={() => {
-                                            if (!b.node.group) return onSelect(d.id);
-                                            const next = new Set(open);
-                                            if (!next.delete(b.node.key)) next.add(b.node.key);
-                                            setOpen(next);
-                                        }}
-                                        className={`flex h-full w-full flex-col items-start justify-center gap-1.5 rounded-xl bg-surface-2 px-2.5 text-left ring-1 transition ${on ? 'ring-2 ring-emerald-400' : 'ring-white/15 hover:ring-white/40'}`}
-                                    >
-                                        <span className="flex w-full min-w-0 items-center gap-2">
-                                            <DeviceTypeBadge type={d.device_type} className="h-5 w-8" />
-                                            <span className="truncate text-[13px] font-semibold text-white">{nodeName(b.node)}</span>
-                                        </span>
-                                        <ResultPill device={d} />
-                                    </button>
-                                </div>
-                            );
-                        })}
-                    </div>
-                </div>
-            </div>
+            {hovered && hover && (hover.kind === 'line' && hovered.up ? (
+                <LineCard node={hovered.node} up={hovered.up.node.device} at={hover.at} limit={limit} />
+            ) : (
+                <DeviceCard node={hovered.node} behind={behind.get(hovered.node.device.id) ?? 0} at={hover.at} limit={limit} />
+            ))}
+            {menu && <DiagramMenu key={menu.device.id} {...menu} narrowTo={narrowTo(menu.device)} onTrace={() => setTracing(menu.device)} onClose={() => setMenu(null)} />}
+            {tracing?.mgmt_ip && <TraceModal deviceId={tracing.id} deviceName={tracing.name} targetIp={tracing.mgmt_ip} onClose={() => setTracing(null)} />}
         </div>
     );
 }
+
+/** How many devices are behind each one, all the way down. */
+function useBehind(devices: CheckedDevice[]): Map<number, number> {
+    return useMemo(() => {
+        const up = new Map(devices.map((d) => [d.id, d.tree_parent_id]));
+        const out = new Map<number, number>();
+        for (const d of devices) {
+            for (let p = d.tree_parent_id, i = 0; p != null && up.has(p) && i < 100; p = up.get(p) ?? null, i++) out.set(p, (out.get(p) ?? 0) + 1);
+        }
+        return out;
+    }, [devices]);
+}
+
+/** Zoom and fit, looking like the maps' (MapControls); this one fits closer, with no toolbar to clear. */
+function ZoomPill() {
+    const { zoomIn, zoomOut, fitView } = useReactFlow();
+    const high = useContrast() === 'high';
+    const zoom = useStore((s) => Math.round(s.transform[2] * 100));
+    const btn = 'grid h-8 w-8 place-items-center text-white/65 transition-colors hover:bg-white/5 hover:text-white active:scale-95';
+    const rule = <div className="mm-zoom-div mx-2 h-px bg-white/10" />;
+    return (
+        <Panel position={high ? 'top-left' : 'bottom-left'} className="!m-4">
+            <div className="mm-zoom flex flex-col overflow-hidden rounded-full bg-surface/80 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] ring-1 ring-white/10 backdrop-blur-xl">
+                <button type="button" onClick={() => void zoomIn({ duration: 200 })} title="Zoom in (+)" aria-label="Zoom in" className={btn}><Plus weight="bold" className="h-4 w-4" /></button>
+                {rule}
+                <div className="mm-zoom-pct hidden text-center font-mono text-[11px] font-bold tabular-nums">{zoom}%</div>
+                <button type="button" onClick={() => void zoomOut({ duration: 200 })} title="Zoom out (-)" aria-label="Zoom out" className={btn}><Minus weight="bold" className="h-4 w-4" /></button>
+                {rule}
+                <button type="button" onClick={() => void fitView({ ...FIT, duration: 400 })} title="Fit to view (0)" aria-label="Fit to view" className={btn}><CornersOut weight="bold" className="h-4 w-4" /></button>
+            </div>
+        </Panel>
+    );
+}
+
+const Lines = memo(function Lines({ boxes, byKey, selected, hovered }: { boxes: Box[]; byKey: Map<string, Box>; selected: number | null; hovered: string | null }) {
+    // Several lines share the way out of a parent; the plain ones go under the coloured ones.
+    const byColour = useMemo(() => {
+        const rank = (b: Box) => (['wrong', 'incomplete'].includes(b.node.device.result) ? 1 : 0);
+        return [...boxes].sort((a, b) => rank(a) - rank(b));
+    }, [boxes]);
+    // A column's shared line is plain: only each device's own short line says how it fared.
+    const columns = useMemo(() => [...new Map(boxes.filter((b) => b.up && b.stacked).map((b) => [b.up, b])).values()], [boxes]);
+
+    // Where the selected device's wrong record says it is. One at a time: they cross everything.
+    const to = selected !== null ? byKey.get(String(selected)) : undefined;
+    const d = to?.node.device;
+    const said = d?.result !== 'wrong' ? undefined : d.problems.includes('link') ? d.recorded.links[0]?.device?.id : d.problems.includes('parent') ? d.recorded.parent?.id : undefined;
+    const from = said !== undefined ? byKey.get(String(said)) : undefined;
+
+    return (
+        <svg width="1" height="1" className="pointer-events-none absolute left-0 top-0 overflow-visible" fill="none" strokeWidth="2" aria-hidden="true">
+            {columns.map((last) => {
+                const up = last.up!;
+                return <path key={last.node.key} d={`M${up.x + W / 2} ${up.y + H}V${up.y + H + GAP_Y / 2}H${last.x - INDENT / 2}V${last.y + H / 2}`} className="stroke-white/35" />;
+            })}
+            {byColour.map((b) => {
+                if (!b.up) return null;
+                const [x1, y1, x2] = [b.up.x + W / 2, b.up.y + H, b.x + W / 2];
+                const look = lineLook(b.node.device);
+                const mid = y1 + GAP_Y / 2;
+                const line = b.stacked ? `M${b.x - INDENT / 2} ${b.y + H / 2}H${b.x}` : `M${x1} ${y1}V${mid}H${x2}V${b.y}`;
+                // Only the stretch that's this device's alone answers the pointer.
+                const own = b.stacked ? line : x1 === x2 && b.up.node.children.length === 1 ? `M${x1} ${y1}V${b.y}` : `M${x2} ${mid}V${b.y}`;
+                return (
+                    <g key={b.node.key}>
+                        <path d={line} strokeDasharray={look.dash} className={look.cls} />
+                        {hovered === b.node.key && <path d={own} strokeWidth="5" className={look.cls} />}
+                        <path data-line={b.node.key} d={own} strokeWidth="18" stroke="transparent" style={{ pointerEvents: 'stroke' }} />
+                    </g>
+                );
+            })}
+            {from && to && (
+                <path
+                    d={`M${from.x + W / 2 + 30} ${from.y + H}C${from.x + W / 2 + 30} ${from.y + H + 60} ${to.x + W - 24} ${to.y - 60} ${to.x + W - 24} ${to.y}`}
+                    strokeDasharray="5 5"
+                    className="stroke-rose-400"
+                />
+            )}
+        </svg>
+    );
+});
