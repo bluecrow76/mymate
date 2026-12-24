@@ -4,15 +4,18 @@ import { navigateTo } from '../../../lib/shellStore';
 import { relativeTime } from '../../../lib/relativeTime';
 import { setQuery } from '../../device-page/lib/location';
 import { quietBtn } from '../../sites/lib/ui';
-import { useTopologyCheck, type Scope, type TopologyCheck } from '../api/topologies';
+import { useTopologyCheck, type CheckedDevice, type Scope, type TopologyCheck } from '../api/topologies';
 import { scopeUrl, trailText, type Step } from '../lib/scope';
 import { extraLinks } from '../lib/tree';
+import { useDeviceMenu } from './DeviceMenu';
 import { EvidencePanel } from './EvidencePanel';
 import { ProblemsTable } from './ProblemsTable';
 import { CountPills } from './ResultPill';
 import { Segments } from './Segments';
 import { TopologyDiagram } from './TopologyDiagram';
 import { TreeTable } from './TreeTable';
+
+const NONE: CheckedDevice[] = [];
 
 type Tab = 'tree' | 'diagram' | 'problems';
 
@@ -28,6 +31,19 @@ export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: 
     const extra = data?.devices.reduce((n, d) => n + extraLinks(d).length, 0) ?? 0;
     const Table = tab === 'problems' ? ProblemsTable : TreeTable;
     const toggle = useCallback((id: number) => setSelected((s) => (s === id ? null : id)), []);
+    // A device to open the diagram on, until the tab is changed by hand: after that it's left where it was.
+    const [focus, setFocus] = useState<number | null>(null);
+    const menu = useDeviceMenu({
+        devices: data?.devices ?? NONE,
+        scope,
+        trail,
+        view: tab === 'tree' ? null : tab,
+        onDiagram: (id) => {
+            setSelected(id);
+            setFocus(id);
+            setQuery({ view: 'diagram' }, { push: true }); // so Back returns to the table
+        },
+    });
     // The diagram takes the wheel, so it fills the window instead of the page scrolling under it.
     const fill = tab === 'diagram' && !!data && data.devices.length > 0;
 
@@ -56,7 +72,10 @@ export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: 
                         <Segments
                             label="View"
                             value={tab}
-                            onChange={(v) => setQuery({ view: v === 'tree' ? null : v })}
+                            onChange={(v) => {
+                                setFocus(null);
+                                setQuery({ view: v === 'tree' ? null : v });
+                            }}
                             options={[{ value: 'tree', label: 'Tree' }, { value: 'diagram', label: 'Diagram' }, { value: 'problems', label: `Problems ${problems}` }]}
                         />
                         </div>
@@ -66,14 +85,15 @@ export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: 
                             <div className={`flex flex-wrap items-start gap-5 lg:flex-nowrap ${fill ? 'lg:min-h-0 lg:flex-1' : ''}`}>
                                 <div className={`min-w-0 flex-1 basis-full lg:basis-0 ${fill ? 'h-[70vh] lg:h-full' : ''}`}>
                                     {fill ? (
-                                        <TopologyDiagram devices={data.devices} selected={selected} onSelect={setSelected} scope={scope} trail={trail} />
+                                        <TopologyDiagram devices={data.devices} selected={selected} onSelect={setSelected} scope={scope} trail={trail} focus={focus} />
                                     ) : (
-                                        <Table devices={data.devices} selected={selected} onSelect={toggle} />
+                                        <Table devices={data.devices} selected={selected} onSelect={toggle} menu={menu} />
                                     )}
                                 </div>
                                 {device && <EvidencePanel device={device} onClose={() => setSelected(null)} />}
                             </div>
                         )}
+                        {menu.element}
                     </>
                 )}
             </div>

@@ -26,7 +26,9 @@ of commit subjects.
   to find a device) and shows each device's management IP. Pointing at a device or a line shows a card
   with the details, readable at any zoom. Right-click a device to open it or its map in a new tab,
   reach it with Winbox, SSH, HTTP, HTTPS or Trace, or show only it and what's behind it, with a trail
-  back to where you were. A map's address can now name a device to select: `/maps/{id}?device={id}`.
+  back to where you were. The tree and the problems list have the same menu, from a right-click or a
+  button on the row, and can show a device on the diagram. A map's address can now name a device to
+  select: `/maps/{id}?device={id}`.
   A device with a link that matches and another to the same switch without a port, as an import can
   leave behind, is still verified but tagged "Extra link", with a button to a map to delete it.
 - Paused devices now look paused. A device whose polling is turned off isn't pinged, so the

@@ -121,3 +121,13 @@ export function fixes(d: CheckedDevice): string[] {
     if (has('parent') || has('unrecorded')) out.push(`Set the parent to ${d.found.device.name}.`);
     return out;
 }
+
+/** How many devices are behind each one, all the way down. */
+export function countBehind(devices: CheckedDevice[]): Map<number, number> {
+    const up = new Map(devices.map((d) => [d.id, d.tree_parent_id]));
+    const out = new Map<number, number>();
+    for (const d of devices) {
+        for (let p = d.tree_parent_id, i = 0; p != null && up.has(p) && i < 100; p = up.get(p) ?? null, i++) out.set(p, (out.get(p) ?? 0) + 1);
+    }
+    return out;
+}

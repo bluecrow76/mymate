@@ -4,6 +4,7 @@ import { td, th } from '../../sites/lib/ui';
 import { SortTh, type Sort } from '../../sites/components/SortTh';
 import type { CheckedDevice } from '../api/topologies';
 import { extraLinks, extraText, foundText, recordedText, resultLabel } from '../lib/tree';
+import { RowMenuCell, rowMenu, type DeviceMenuHandle } from './DeviceMenu';
 import { ResultPill } from './ResultPill';
 import { Segments } from './Segments';
 import { ViewOnMap } from './ViewOnMap';
@@ -12,7 +13,7 @@ type Col = 'name' | 'result';
 type Show = 'fix' | 'unverified';
 
 /** The same findings as a flat list: what can be put right, and what can't be checked. */
-export function ProblemsTable({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
+export function ProblemsTable({ devices, selected, onSelect, menu }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void; menu: DeviceMenuHandle }) {
     const [show, setShow] = useState<Show>('fix');
     const [sort, setSort] = useState<Sort<Col>>({ col: 'result', dir: 'asc' });
     const fix = devices.filter((d) => d.result === 'wrong' || d.result === 'incomplete');
@@ -49,11 +50,12 @@ export function ProblemsTable({ devices, selected, onSelect }: { devices: Checke
                                 <SortTh col="result" width="w-[190px]" sort={sort} onSort={onSort}>Result</SortTh>
                                 <th scope="col" className={`${th} w-[35%]`}>Recorded</th>
                                 <th scope="col" className={`${th} w-[35%]`}>{show === 'fix' ? 'Found' : 'Why'}</th>
+                                <th scope="col" className="w-11"><span className="sr-only">Menu</span></th>
                             </tr>
                         </thead>
                         <tbody>
                             {rows.map((d) => (
-                                <tr key={d.id} className={`border-b border-white/[0.05] last:border-0 ${selected === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
+                                <tr key={d.id} onContextMenu={rowMenu(menu, d)} className={`group border-b border-white/[0.05] last:border-0 ${selected === d.id || menu.openFor === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
                                     <th scope="row" className="px-3 py-2 text-left align-top text-sm font-normal">
                                         <div className="flex min-w-0 items-center gap-2">
                                             <DeviceTypeBadge type={d.device_type} className="h-5 w-8" />
@@ -65,19 +67,20 @@ export function ProblemsTable({ devices, selected, onSelect }: { devices: Checke
                                     <td className={td}><ResultPill device={d} /></td>
                                     <td className={`${td} break-words`}>{recordedText(d)}</td>
                                     <td className={`${td} break-words`}>{show === 'fix' ? foundText(d) : d.reason}</td>
+                                    <RowMenuCell menu={menu} device={d} />
                                 </tr>
                             ))}
                         </tbody>
                     </table>
                 </div>
             )}
-            {show === 'fix' && extra.length > 0 && <ExtraTable devices={extra} selected={selected} onSelect={onSelect} />}
+            {show === 'fix' && extra.length > 0 && <ExtraTable devices={extra} selected={selected} onSelect={onSelect} menu={menu} />}
         </div>
     );
 }
 
 /** Devices with a link that matches, and another to the same place that lacks its port. */
-function ExtraTable({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
+function ExtraTable({ devices, selected, onSelect, menu }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void; menu: DeviceMenuHandle }) {
     return (
         <section className="mt-2 flex flex-col gap-3">
             <div>
@@ -92,11 +95,12 @@ function ExtraTable({ devices, selected, onSelect }: { devices: CheckedDevice[];
                             <th scope="col" className={`${th} w-[27%]`}>Link that matches</th>
                             <th scope="col" className={`${th} w-[23%]`}>Extra</th>
                             <th scope="col" className={`${th} w-[20%]`}>Delete it from</th>
+                                <th scope="col" className="w-11"><span className="sr-only">Menu</span></th>
                         </tr>
                     </thead>
                     <tbody>
                         {devices.map((d) => (
-                            <tr key={d.id} className={`border-b border-white/[0.05] last:border-0 ${selected === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
+                            <tr key={d.id} onContextMenu={rowMenu(menu, d)} className={`group border-b border-white/[0.05] last:border-0 ${selected === d.id || menu.openFor === d.id ? 'bg-white/[0.05]' : 'hover:bg-white/[0.02]'}`}>
                                 <th scope="row" className="px-3 py-2 text-left align-top text-sm font-normal">
                                     <div className="flex min-w-0 items-center gap-2">
                                         <DeviceTypeBadge type={d.device_type} className="h-5 w-8" />
@@ -106,6 +110,7 @@ function ExtraTable({ devices, selected, onSelect }: { devices: CheckedDevice[];
                                 <td className={`${td} break-words`}>{recordedText(d).split('; ')[0]}</td>
                                 <td className={td}><span className="text-amber-300">{extraText(d)}</span></td>
                                 <td className={td}><ViewOnMap device={d} /></td>
+                                <RowMenuCell menu={menu} device={d} />
                             </tr>
                         ))}
                     </tbody>

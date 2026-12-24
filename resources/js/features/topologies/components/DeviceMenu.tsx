@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { AppWindow, ArrowSquareOut, CaretRight, Globe, LockSimple, MapTrifold, Path, Terminal, TreeStructure } from '@phosphor-icons/react';
+import { AppWindow, ArrowSquareOut, CaretDown, CaretRight, DotsThree, Globe, Graph, LockSimple, MapTrifold, Path, Terminal, TreeStructure } from '@phosphor-icons/react';
 import { StatusDot } from '../../../components/StatusDot';
 import { httpsUrl, httpUrl, sshUrl, winboxUrl } from '../../../lib/deviceLinks';
 import { mapPath, navigateTo } from '../../../lib/shellStore';
@@ -8,7 +8,10 @@ import type { NetworkMap } from '../../../types';
 import { useDeviceSummary } from '../../device-page/api/devicePage';
 import { devicePath } from '../../device-page/lib/location';
 import { useMaps } from '../../maps/api/maps';
-import type { CheckedDevice } from '../api/topologies';
+import { TraceModal } from '../../topology/components/TraceModal';
+import type { CheckedDevice, Scope } from '../api/topologies';
+import { scopeUrl, type Step } from '../lib/scope';
+import { countBehind } from '../lib/tree';
 
 const MARGIN = 8;
 const MENU_W = 270;
@@ -31,16 +34,18 @@ function parentsOf(id: number, byId: Map<number, NetworkMap>): string {
 }
 
 /**
- * Right-click menu for a device on the diagram. The page only looks, so nothing here changes
+ * Right-click menu for a device, on the diagram and in the tables. The page only looks, so nothing here changes
  * anything: the device or its map in a new tab, a check of just this part of the network, and
  * ways to reach the device.
  */
-export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
+function DeviceMenu({ device: d, x, y, narrowTo, onDiagram, onTrace, onClose }: {
     device: CheckedDevice;
     x: number;
     y: number;
     /** The address of the check for this device and what's behind it; null when nothing is, or it's the one shown. */
     narrowTo: string | null;
+    /** Show it on the diagram; absent when this is the diagram. */
+    onDiagram?: () => void;
     onTrace: () => void;
     onClose: () => void;
 }) {
@@ -57,7 +62,7 @@ export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
     useLayoutEffect(() => {
         const box = ref.current!.getBoundingClientRect();
         setPos({ x: Math.max(MARGIN, Math.min(x, window.innerWidth - box.width - MARGIN)), y: Math.max(MARGIN, Math.min(y, window.innerHeight - box.height - MARGIN)) });
-    }, [x, y]);
+    }, [x, y, mapsOpen, summary, isError]);
     useEffect(() => ref.current?.querySelector<HTMLElement>('[role=menuitem]')?.focus({ preventScroll: true }), []);
 
     const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -86,7 +91,9 @@ export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
         <a role="menuitem" href={href} onClick={onClose} {...(web ? { target: '_blank', rel: 'noopener noreferrer' } : {})} className={tool}>{i}{text}</a>
     );
     const small = 'h-3.5 w-3.5';
-    const subLeft = pos.x + MENU_W + SUB_W + MARGIN > window.innerWidth;
+    // No room for a second panel beside the menu on a phone: the maps open inside it.
+    const inline = window.innerWidth < MENU_W + SUB_W + 2 * MARGIN;
+    const subLeft = !inline && pos.x + MENU_W + SUB_W + MARGIN > window.innerWidth;
 
     return createPortal(
         <>
@@ -105,16 +112,16 @@ export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
                         <MapTrifold className={icon} /> <span className="flex-1">View on map in new tab</span>{newTab}
                     </a>
                 ) : (
-                    <div className="relative" onMouseEnter={() => setMapsOpen(true)} onMouseLeave={() => setMapsOpen(false)}>
+                    <div className="relative" onMouseEnter={() => setMapsOpen(true)} onMouseLeave={() => !inline && setMapsOpen(false)}>
                         <button type="button" role="menuitem" aria-haspopup="menu" aria-expanded={mapsOpen} onClick={() => setMapsOpen(true)} onKeyDown={(e) => { if (e.key === 'ArrowRight') setMapsOpen(true); if (e.key === 'ArrowLeft') setMapsOpen(false); }} className={`${item} ${mapsOpen ? 'bg-white/10' : ''}`}>
                             <MapTrifold className={icon} /> <span className="flex-1">View on map in new tab</span>
                             <span className="font-mono text-[11px] text-white/55">{maps.length}</span>
-                            <CaretRight weight="bold" className="h-3 w-3 text-white/50" />
+                            {inline ? <CaretDown weight="bold" className="h-3 w-3 text-white/50" /> : <CaretRight weight="bold" className="h-3 w-3 text-white/50" />}
                         </button>
                         {mapsOpen && (
                             // Padding, not margin, so the pointer can cross the gap.
-                            <div className={`absolute top-[-6px] ${subLeft ? 'right-full pr-2' : 'left-full pl-2'}`}>
-                                <div role="menu" aria-label="View on map in new tab" style={{ width: SUB_W }} className={`max-h-80 overflow-y-auto ${panel}`}>
+                            <div className={inline ? 'pl-4' : `absolute top-[-6px] ${subLeft ? 'right-full pr-2' : 'left-full pl-2'}`}>
+                                <div role="menu" aria-label="View on map in new tab" style={inline ? undefined : { width: SUB_W }} className={`overflow-y-auto ${inline ? 'max-h-44' : `max-h-80 ${panel}`}`}>
                                     {maps.map((m) => (
                                         <a key={m.id} role="menuitem" href={mapUrl(m)} target="_blank" rel="noopener" onClick={onClose} title={`${m.parents}${m.name}`} className={item}>
                                             <MapTrifold weight="bold" className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
@@ -125,6 +132,11 @@ export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
                             </div>
                         )}
                     </div>
+                )}
+                {onDiagram && (
+                    <button type="button" role="menuitem" onClick={() => { onClose(); onDiagram(); }} onMouseEnter={() => setMapsOpen(false)} className={item}>
+                        <Graph className={icon} /> <span className="flex-1">Show on diagram</span>
+                    </button>
                 )}
                 {narrowTo && (
                     <a
@@ -159,5 +171,104 @@ export function DiagramMenu({ device: d, x, y, narrowTo, onTrace, onClose }: {
             </div>
         </>,
         document.body,
+    );
+}
+
+interface Opened {
+    device: CheckedDevice;
+    x: number;
+    y: number;
+    /** The button it was opened from, which gets the focus back. */
+    from?: HTMLElement;
+}
+
+export interface DeviceMenuHandle {
+    /** The device whose menu is open, to mark its row. */
+    openFor: number | null;
+    /** The menu or a trace is open. */
+    busy: boolean;
+    open: (device: CheckedDevice, x: number, y: number, from?: HTMLElement) => void;
+    /** Draw this once, anywhere. */
+    element: ReactNode;
+}
+
+/** One device menu for a whole view. `view` is the tab that "Show only this" keeps to (null: the tree). */
+export function useDeviceMenu({ devices, scope, trail, view, onDiagram }: {
+    devices: CheckedDevice[];
+    scope: Scope;
+    trail: Step[];
+    view: string | null;
+    onDiagram?: (id: number) => void;
+}): DeviceMenuHandle {
+    const [menu, setMenu] = useState<Opened | null>(null);
+    const [tracing, setTracing] = useState<CheckedDevice | null>(null);
+    const behind = useMemo(() => countBehind(devices), [devices]);
+    const open = useCallback((device: CheckedDevice, x: number, y: number, from?: HTMLElement) => setMenu({ device, x, y, from }), []);
+    const close = () => {
+        menu?.from?.focus({ preventScroll: true });
+        setMenu(null);
+    };
+    const d = menu?.device;
+    const narrow = d && (behind.get(d.id) ?? 0) > 0 && !(scope.kind === 'device' && scope.id === d.id);
+    return {
+        openFor: d?.id ?? null,
+        busy: menu !== null || tracing !== null,
+        open,
+        element: (
+            <>
+                {menu && d && (
+                    <DeviceMenu
+                        key={d.id}
+                        device={d}
+                        x={menu.x}
+                        y={menu.y}
+                        narrowTo={narrow ? scopeUrl({ kind: 'device', id: d.id }, [...trail, scope].slice(-10), view) : null}
+                        onDiagram={onDiagram && (() => onDiagram(d.id))}
+                        onTrace={() => setTracing(d)}
+                        onClose={close}
+                    />
+                )}
+                {tracing?.mgmt_ip && <TraceModal deviceId={tracing.id} deviceName={tracing.name} targetIp={tracing.mgmt_ip} onClose={() => setTracing(null)} />}
+            </>
+        ),
+    };
+}
+
+/** Right-click on a table row. Links and selected text keep the browser's own menu, for copying. */
+export function rowMenu(menu: DeviceMenuHandle, d: CheckedDevice) {
+    return (e: MouseEvent<HTMLElement>) => {
+        const picked = window.getSelection();
+        if ((e.target as HTMLElement).closest('a') || (picked && !picked.isCollapsed && picked.containsNode(e.target as globalThis.Node, true))) return;
+        e.preventDefault();
+        menu.open(d, e.clientX, e.clientY);
+    };
+}
+
+/**
+ * The same menu from a button, for a row with the `group` class: shown while the row is pointed at,
+ * and always where there's no pointer to do that with. Its cell sticks to the right edge, so it's in
+ * reach when the table is wider than the screen.
+ */
+export function RowMenuCell({ menu, device: d }: { menu: DeviceMenuHandle; device: CheckedDevice | null }) {
+    const on = d !== null && menu.openFor === d.id;
+    return (
+        <td className="sticky right-0 w-11 px-2 py-1.5 text-right align-top">
+            {d && (
+                <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={on}
+                    aria-label={`Menu for ${d.name}`}
+                    title="Menu (or right-click the row)"
+                    onClick={(e) => {
+                        const box = e.currentTarget.getBoundingClientRect();
+                        menu.open(d, box.right - MENU_W, box.bottom + 4, e.currentTarget);
+                    }}
+                    className={`inline-grid h-7 w-7 place-items-center rounded-lg bg-surface-2 text-white/80 ring-1 ring-white/15 transition-opacity hover:text-white focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100 ${on ? 'opacity-100' : 'opacity-0'}`}
+                >
+                    <DotsThree weight="bold" className="h-4 w-4" />
+                </button>
+            )}
+        </td>
     );
 }
