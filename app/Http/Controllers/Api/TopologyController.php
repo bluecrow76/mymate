@@ -70,12 +70,15 @@ class TopologyController extends Controller
             'site' => ['required_without_all:map,device', 'integer', 'exists:sites,id'],
             'map' => ['required_without_all:site,device', 'integer', 'exists:maps,id'],
             'device' => ['required_without_all:site,map', 'integer', 'exists:devices,id'],
+            // The wider checks this one was narrowed from, outermost first: "site.3,device.41".
+            'trail' => ['sometimes', 'nullable', 'string', 'max:300', 'regex:/^(site|map|device)\.\d{1,18}(,(site|map|device)\.\d{1,18}){0,9}$/'],
         ]);
+        $trail = $this->trail($in['trail'] ?? null);
 
         if (isset($in['device'])) {
             $device = Device::query()->findOrFail($in['device']);
 
-            return response()->json(['data' => ['name' => $device->alias ?: $device->name] + $check->below($device->id)]);
+            return response()->json(['data' => ['name' => $device->alias ?: $device->name, 'trail' => $trail] + $check->below($device->id)]);
         }
         if (isset($in['map'])) {
             $name = Map::query()->findOrFail($in['map'])->name;
@@ -85,6 +88,29 @@ class TopologyController extends Controller
             $ids = Device::query()->where('site_id', $in['site'])->pluck('id');
         }
 
-        return response()->json(['data' => ['name' => $name] + $check->forDevices($ids->map(fn ($id) => (int) $id)->all())]);
+        return response()->json(['data' => ['name' => $name, 'trail' => $trail] + $check->forDevices($ids->map(fn ($id) => (int) $id)->all())]);
+    }
+
+    /**
+     * The trail's steps with their names. One that has been deleted is left out.
+     *
+     * @return list<array{kind: string, id: int, name: string}>
+     */
+    private function trail(?string $trail): array
+    {
+        $out = [];
+        foreach ($trail ? explode(',', $trail) : [] as $step) {
+            [$kind, $id] = explode('.', $step);
+            $at = match ($kind) {
+                'site' => Site::query()->find((int) $id),
+                'map' => Map::query()->find((int) $id),
+                default => Device::query()->find((int) $id),
+            };
+            if ($at !== null) {
+                $out[] = ['kind' => $kind, 'id' => (int) $id, 'name' => $at instanceof Device ? ($at->alias ?: $at->name) : $at->name];
+            }
+        }
+
+        return $out;
     }
 }

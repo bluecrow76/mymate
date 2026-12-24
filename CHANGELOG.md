@@ -22,6 +22,11 @@ of commit subjects.
   wrong once two reads in a row agree, and never because a device is down or behind a switch My Mate
   can't read. It only looks: no parent or link is changed. New command `mymate:topology:check`, run
   every 10 minutes by the scheduler, and a new migration: `topology_reads`.
+  The diagram works like the maps (wheel, drag, double-click and pinch, a minimap, the same keys, `/`
+  to find a device) and shows each device's management IP. Pointing at a device or a line shows a card
+  with the details, readable at any zoom. Right-click a device to open it or its map in a new tab,
+  reach it with Winbox, SSH, HTTP, HTTPS or Trace, or show only it and what's behind it, with a trail
+  back to where you were. A map's address can now name a device to select: `/maps/{id}?device={id}`.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new

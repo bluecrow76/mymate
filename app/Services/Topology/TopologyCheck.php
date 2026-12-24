@@ -100,7 +100,7 @@ final class TopologyCheck
      * @param  string  $group  the group being checked
      * @param  iterable<object>  $fdb  {device_id, interface_id, mac, seen_at}
      * @param  iterable<object>  $arp  {device_id, ip, mac}
-     * @param  array<int, object>  $ports  id => {id, device_id, if_index, name, description, oper_status}
+     * @param  array<int, object>  $ports  id => {id, device_id, if_index, name, description, oper_status, speed_mbps, bps_in, bps_out}
      * @param  iterable<object>  $links  {id, a_device_id, a_interface_id, b_device_id, b_interface_id}
      * @param  iterable<object>  $neighbors  current LLDP reports {device_id, interface_id, remote_device_id, remote_ports, seen_at}
      * @param  array<int, object>  $reads  device => {signature, reads}
@@ -728,6 +728,8 @@ final class TopologyCheck
                 'device' => $this->ref($f['device']),
                 'port' => $this->portName($f['port']) ?? $f['port_name'],
                 'own_port' => $this->portName($f['own']),
+                'port_info' => $this->portInfo($f['port']),
+                'own_port_info' => $this->portInfo($f['own']),
                 'sure' => $f['sure'],
                 'reads' => $reads,
             ],
@@ -791,6 +793,20 @@ final class TopologyCheck
         }
 
         return [$missing === [] ? self::VERIFIED : self::INCOMPLETE, $missing, null];
+    }
+
+    /** @return ?array{description: ?string, status: ?string, speed_mbps: ?int, bps_in: ?int, bps_out: ?int} */
+    private function portInfo(?int $port): ?array
+    {
+        $p = $port !== null ? ($this->ports[$port] ?? null) : null;
+
+        return $p === null || $this->isPlaceholder($p) ? null : [
+            'description' => $p->description ?: null,
+            'status' => $p->oper_status,
+            'speed_mbps' => $p->speed_mbps ?? null,
+            'bps_in' => $p->bps_in ?? null,
+            'bps_out' => $p->bps_out ?? null,
+        ];
     }
 
     /** A recorded link to a second LLDP upstream: a ring or a standby path, just as real. */
