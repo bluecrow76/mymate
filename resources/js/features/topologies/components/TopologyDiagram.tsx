@@ -3,7 +3,7 @@ import { MiniMap, Panel, ReactFlow, ReactFlowProvider, useReactFlow, useStore, V
 import '@xyflow/react/dist/style.css';
 import { CornersOut, Minus, Plus } from '@phosphor-icons/react';
 import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
-import { useContrast, useTheme } from '../../../lib/theme';
+import { useTheme } from '../../../lib/theme';
 import { TraceModal } from '../../topology/components/TraceModal';
 import type { CheckedDevice, CheckResult, Scope } from '../api/topologies';
 import { GAP_Y, H, INDENT, layout, W, type Box } from '../lib/diagram';
@@ -261,7 +261,7 @@ function Diagram({ devices, selected, onSelect, scope, trail }: Props) {
                         <Lines boxes={boxes} byKey={byKey} selected={selected} hovered={hovered && hover?.kind === 'line' ? hovered.node.key : null} />
                     </ViewportPortal>
                     <ZoomPill />
-                    <Panel position="top-right" className="!m-4"><FindDevice devices={devices} onFind={find} /></Panel>
+                    <Panel position="bottom-left" className="!mb-4 !ml-3"><FindDevice devices={devices} onFind={find} /></Panel>
                     <MiniMap
                         pannable
                         zoomable
@@ -294,15 +294,14 @@ function useBehind(devices: CheckedDevice[]): Map<number, number> {
     }, [devices]);
 }
 
-/** Zoom and fit, looking like the maps' (MapControls); this one fits closer, with no toolbar to clear. */
+/** Zoom and fit, placed and looking like the geo map's (GeoZoomControls). */
 function ZoomPill() {
     const { zoomIn, zoomOut, fitView } = useReactFlow();
-    const high = useContrast() === 'high';
     const zoom = useStore((s) => Math.round(s.transform[2] * 100));
-    const btn = 'grid h-8 w-8 place-items-center text-white/65 transition-colors hover:bg-white/5 hover:text-white active:scale-95';
+    const btn = 'grid h-11 w-11 place-items-center text-white/65 transition-colors hover:bg-white/5 hover:text-white active:scale-95 sm:h-8 sm:w-8';
     const rule = <div className="mm-zoom-div mx-2 h-px bg-white/10" />;
     return (
-        <Panel position={high ? 'top-left' : 'bottom-left'} className="!m-4">
+        <Panel position="top-left" className="!m-3">
             <div className="mm-zoom flex flex-col overflow-hidden rounded-full bg-surface/80 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.7)] ring-1 ring-white/10 backdrop-blur-xl">
                 <button type="button" onClick={() => void zoomIn({ duration: 200 })} title="Zoom in (+)" aria-label="Zoom in" className={btn}><Plus weight="bold" className="h-4 w-4" /></button>
                 {rule}
