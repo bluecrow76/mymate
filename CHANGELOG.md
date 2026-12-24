@@ -31,6 +31,7 @@ of commit subjects.
   select: `/maps/{id}?device={id}`.
   A device with a link that matches and another to the same switch without a port, as an import can
   leave behind, is still verified but tagged "Extra link", with a button to a map to delete it.
+  The lists of sites and maps count them in a column of their own, which can be sorted.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new

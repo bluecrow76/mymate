@@ -21,12 +21,12 @@ use Illuminate\Support\Facades\DB;
  */
 class TopologyController extends Controller
 {
-    /** The scheduled check leaves every device's result here for the lists. */
-    public const CACHE_KEY = 'topology:results';
+    /** The scheduled check leaves every device's result here for the lists. Renamed when their shape changes. */
+    public const CACHE_KEY = 'topology:results:2';
 
     public const CACHE_SECONDS = 1500;
 
-    /** Every site, or every map, with how many of its devices got each result. */
+    /** Every site, or every map, with how many of its devices got each result, and their extra links. */
     public function index(Request $request, CheckTopology $check): JsonResponse
     {
         $by = $request->validate(['by' => ['sometimes', 'in:sites,maps']])['by'] ?? 'sites';
@@ -43,10 +43,12 @@ class TopologyController extends Controller
 
         $rows = $names->map(function (string $name, int $id) use ($idsOf, $results) {
             $counts = array_fill_keys([TopologyCheck::TOP, TopologyCheck::VERIFIED, TopologyCheck::WRONG, TopologyCheck::INCOMPLETE, TopologyCheck::UNVERIFIED], 0);
+            $extra = 0;
             $readAt = null;
             foreach ($idsOf[$id] ?? [] as $p) {
                 if (($r = $results[$p->device_id] ?? null) !== null) {
                     $counts[$r['result']]++;
+                    $extra += $r['extra'];
                     $readAt = max($readAt, $r['read_at']);
                 }
             }
@@ -56,6 +58,7 @@ class TopologyController extends Controller
                 'name' => $name,
                 'device_count' => count($idsOf[$id] ?? []),
                 'counts' => $counts,
+                'extra_links' => $extra,
                 'read_at' => $readAt !== null ? Carbon::parse($readAt)->toIso8601String() : null,
             ];
         });

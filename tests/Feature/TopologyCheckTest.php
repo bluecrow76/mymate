@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Topology\CheckTopology;
+use App\Http\Controllers\Api\TopologyController;
 use App\Models\Device;
 use App\Models\Link;
 use App\Models\Map;
@@ -10,6 +11,7 @@ use App\Models\NetworkInterface;
 use App\Models\Site;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -221,11 +223,21 @@ class TopologyCheckTest extends TestCase
         $this->assertSame([[$good->id, '1', false], [$old->id, null, true]], array_map(fn ($l) => [$l['id'], $l['far_port'], $l['extra']], $r['recorded']['links']));
         $this->assertSame([['id' => $map->id, 'name' => 'Floor']], $r['maps']);
 
+        // The lists count them, and the verified device stays verified.
+        $this->actingAs(User::factory()->create());
+        foreach (['sites', 'maps'] as $by) {
+            Cache::forget(TopologyController::CACHE_KEY);
+            $this->getJson("/api/topologies?by={$by}")->assertOk()->assertJsonPath('data.0.extra_links', 1);
+        }
+        $this->getJson('/api/topologies?by=maps')->assertOk()->assertJsonPath('data.0.counts.verified', 1);
+
         // Two links with real ports can be two cables.
         $old->update(['b_interface_id' => $this->port($bay, '2')]);
         $r = $this->check($ap);
         $this->assertSame(['verified', [false, false], []], [$r['result'], array_column($r['recorded']['links'], 'extra'), $r['maps']]);
         $this->assertSame($good->id, $r['recorded']['links'][0]['id']);
+        Cache::forget(TopologyController::CACHE_KEY);
+        $this->getJson('/api/topologies')->assertOk()->assertJsonPath('data.0.extra_links', 0);
 
         // When no link matches the network, it's not clear which one to keep.
         $good->update(['a_interface_id' => $this->port($bay, '3', 'down')]);
