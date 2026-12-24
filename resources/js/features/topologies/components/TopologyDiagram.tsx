@@ -8,11 +8,11 @@ import { TraceModal } from '../../topology/components/TraceModal';
 import type { CheckedDevice, CheckResult, Scope } from '../api/topologies';
 import { GAP_Y, H, INDENT, layout, W, type Box } from '../lib/diagram';
 import { placeOf, rememberPlace, scopeUrl, type Step } from '../lib/scope';
-import { buildTree, nodeName, type TreeNode } from '../lib/tree';
+import { buildTree, extraLinks, extraText, nodeName, type TreeNode } from '../lib/tree';
 import { DiagramMenu } from './DiagramMenu';
 import { DeviceCard, LineCard } from './HoverCards';
 import { FindDevice } from './FindDevice';
-import { ResultPill } from './ResultPill';
+import { ExtraIcon, ResultPill } from './ResultPill';
 
 /** The line to a device's place: how sure that place is, and whether it's what's recorded. */
 function lineLook(d: CheckedDevice): { cls: string; dash?: string } {
@@ -55,7 +55,10 @@ const DeviceBox = memo(function DeviceBox({ data: { box: b, on, open } }: NodePr
                     <span className="truncate text-[13px] font-semibold text-white">{nodeName(b.node)}</span>
                 </span>
                 {!b.node.group && <span className="w-full truncate font-mono text-xs text-white/80">{d.mgmt_ip ?? 'No IP'}</span>}
-                <ResultPill device={d} />
+                <span className="flex items-center gap-2">
+                    <ResultPill device={d} />
+                    {!b.node.group && extraLinks(d).length > 0 && <ExtraIcon className="h-3.5 w-3.5 text-amber-300" label={extraText(d)} />}
+                </span>
             </button>
         </>
     );

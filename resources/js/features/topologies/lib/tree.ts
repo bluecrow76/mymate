@@ -17,7 +17,8 @@ const FOLD_AT = 4;
 
 /**
  * The checked devices as a tree. Devices with nothing under them that share a parent, a type and a
- * result are folded into one node ("7 access points"), unless `open` names that node.
+ * result are folded into one node ("7 access points"), unless `open` names that node. One with an
+ * extra link stays out, so that shows.
  */
 export function buildTree(devices: CheckedDevice[], open: ReadonlySet<string> | null): TreeNode[] {
     const here = new Set(devices.map((d) => d.id));
@@ -35,7 +36,7 @@ export function buildTree(devices: CheckedDevice[], open: ReadonlySet<string> | 
                 byPlace.compare(a.found?.port ?? '~', b.found?.port ?? '~') ||
                 byPlace.compare(a.name, b.name),
         );
-        const alike = (d: CheckedDevice) => (childrenOf.has(d.id) ? null : `${up ?? 'top'}:${d.device_type}:${d.result}:${d.problems.join()}`);
+        const alike = (d: CheckedDevice) => (childrenOf.has(d.id) || extraLinks(d).length > 0 ? null : `${up ?? 'top'}:${d.device_type}:${d.result}:${d.problems.join()}`);
         const runs = new Map<string, CheckedDevice[]>();
         for (const d of kids) {
             const k = alike(d);
@@ -78,7 +79,7 @@ export function resultLabel(d: Pick<CheckedDevice, 'result' | 'problems'>): stri
 }
 
 /** "ether3" speaks for itself; "21" and "1/0/4" need the word. */
-const portText = (port: string) => (/^\d/.test(port) ? `port ${port}` : port);
+export const portText = (port: string) => (/^\d/.test(port) ? `port ${port}` : port);
 
 const ends = (device: string, port: string | null, own: string | null, missing: boolean) =>
     `${device}${port ? ` ${portText(port)}` : missing ? ' port ?' : ''}${own ? ` to ${port && /^\d/.test(port) ? own : portText(own)}` : ''}`;
@@ -91,6 +92,14 @@ export function recordedText(d: CheckedDevice): string {
     if (l) parts.push(ends(l.device?.name ?? 'a removed device', l.far_port, l.own_port, true));
     if (p && (!l || p.id !== l.device?.id)) parts.push(`Parent: ${p.name}`);
     return parts.join('; ') || 'No link or parent';
+}
+
+/** Links to the same device as the one that matches the network, but with no port: probably left over. */
+export const extraLinks = (d: CheckedDevice) => d.recorded.links.filter((l) => l.extra);
+
+export function extraText(d: CheckedDevice): string {
+    const n = extraLinks(d).length;
+    return `${n} extra ${n === 1 ? 'link' : 'links'}, no port`;
 }
 
 export function foundText(d: CheckedDevice): string {

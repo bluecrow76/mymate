@@ -1,6 +1,6 @@
 import { Check, Minus, TreeStructure, WarningCircle, X, type Icon } from '@phosphor-icons/react';
 import type { CheckedDevice, CheckResult, Counts } from '../api/topologies';
-import { resultLabel } from '../lib/tree';
+import { extraLinks, resultLabel } from '../lib/tree';
 
 const LOOK: Record<CheckResult, { icon: Icon; tint: string }> = {
     top: { icon: TreeStructure, tint: 'bg-white/[0.06] text-white/70' },
@@ -24,13 +24,47 @@ export function ResultPill({ device }: { device: Pick<CheckedDevice, 'result' | 
     return <Pill result={device.result}>{resultLabel(device)}</Pill>;
 }
 
-export function CountPills({ counts }: { counts: Counts }) {
+/** A whole line over a broken one: a good link, and one that's missing something. */
+export function ExtraIcon({ className = 'h-3 w-3', label }: { className?: string; label?: string }) {
     return (
-        <div className="flex flex-wrap gap-2">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" className={`shrink-0 ${className}`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
+            <path d="M3 5h10M3 11h3M9.5 11h.5M13 11h0" />
+        </svg>
+    );
+}
+
+function ExtraPill({ children }: { children: React.ReactNode }) {
+    return (
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full py-0.5 pl-2 pr-2.5 text-xs font-semibold text-amber-300 ring-1 ring-inset ring-amber-400/45">
+            <ExtraIcon /> {children}
+        </span>
+    );
+}
+
+/** The result, and a tag when there are extra links: those don't change the result. */
+export function ResultPills({ device }: { device: CheckedDevice }) {
+    const n = extraLinks(device).length;
+    return (
+        <span className="flex flex-wrap gap-1.5">
+            <ResultPill device={device} />
+            {n > 0 && <ExtraPill>{n === 1 ? 'Extra link' : `${n} extra links`}</ExtraPill>}
+        </span>
+    );
+}
+
+export function CountPills({ counts, extra }: { counts: Counts; extra: number }) {
+    return (
+        <div className="flex flex-wrap items-center gap-2">
             <Pill result="verified">{counts.verified} verified</Pill>
             <Pill result="wrong">{counts.wrong} wrong</Pill>
             <Pill result="incomplete">{counts.incomplete} incomplete</Pill>
             <Pill result="unverified">{counts.unverified} can't verify</Pill>
+            {extra > 0 && (
+                <>
+                    <span className="mx-1 h-4 w-px bg-white/15" aria-hidden="true" />
+                    <ExtraPill>{extra} extra {extra === 1 ? 'link' : 'links'}</ExtraPill>
+                </>
+            )}
         </div>
     );
 }

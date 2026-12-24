@@ -676,7 +676,7 @@ final class TopologyCheck
         $d = $this->devices[$id];
         $f = $this->found[$id];
         $vm = $this->isVm($id);
-        $links = $this->upLinks($id);
+        [$links, $extra] = $this->sortLinks($id, $this->upLinks($id));
         $parent = $d->parent_id !== null && $d->parent_id !== $id ? $d->parent_id : null;
         $problems = [];
         $reason = null;
@@ -722,6 +722,7 @@ final class TopologyCheck
                     'device' => $this->ref($l->far),
                     'far_port' => $this->recordedPort($l->far_port),
                     'own_port' => $this->recordedPort($l->own_port),
+                    'extra' => isset($extra[$l->id]),
                 ], $links),
             ],
             'found' => $f === null ? null : [
@@ -891,6 +892,42 @@ final class TopologyCheck
         usort($out, fn (object $a, object $b) => ($b->far === $up) <=> ($a->far === $up) ?: $a->id <=> $b->id);
 
         return $out;
+    }
+
+    /**
+     * The link that matches the network first, since that's the one shown, and which of the others
+     * are extra: to the same device, but with no port there. The Dude import leaves those behind
+     * when the real link is added later. Two links with real ports can be two cables, so those
+     * never count as extra.
+     *
+     * @param  list<object>  $links
+     * @return array{0: list<object>, 1: array<int, true>} the links, and the ids of the extra ones
+     */
+    private function sortLinks(int $id, array $links): array
+    {
+        $f = $this->found[$id];
+        if ($f === null) {
+            return [$links, []];
+        }
+        $toUp = array_filter($links, fn (object $l) => $l->far === $f['device']);
+        $real = array_filter($toUp, fn (object $l) => $this->recordedPort($l->far_port) !== null);
+        $match = array_filter($real, fn (object $l) => $this->linkPorts($id, $l, $f) === 'ok');
+        // A port that can't be ruled out matches too, but the very one it was found on comes first.
+        $rank = fn (object $l) => match (true) {
+            in_array($l, $match, true) => (int) $l->far_port === $f['port'] ? 0 : 1,
+            in_array($l, $real, true) => 2,
+            in_array($l, $toUp, true) => 3,
+            default => 4,
+        };
+        usort($links, fn (object $a, object $b) => $rank($a) <=> $rank($b) ?: $a->id <=> $b->id);
+        $extra = [];
+        foreach ($match === [] ? [] : $toUp as $l) {
+            if (! in_array($l, $real, true)) {
+                $extra[$l->id] = true;
+            }
+        }
+
+        return [$links, $extra];
     }
 
     /**

@@ -3,8 +3,8 @@ import { CaretDown, CaretRight } from '@phosphor-icons/react';
 import { DeviceTypeBadge } from '../../../components/DeviceTypeBadge';
 import { td, th } from '../../sites/lib/ui';
 import type { CheckedDevice } from '../api/topologies';
-import { buildTree, foundText, nodeName, recordedText, type TreeNode } from '../lib/tree';
-import { ResultPill } from './ResultPill';
+import { buildTree, extraLinks, extraText, foundText, nodeName, recordedText, type TreeNode } from '../lib/tree';
+import { ResultPills } from './ResultPill';
 
 /** The network as found, one row a device, with what's recorded beside it. */
 export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDevice[]; selected: number | null; onSelect: (id: number) => void }) {
@@ -72,9 +72,12 @@ export function TreeTable({ devices, selected, onSelect }: { devices: CheckedDev
                                         </button>
                                     </div>
                                 </th>
-                                <td className={`${td} break-words`}>{node.group || d.result === 'top' ? '' : recordedText(d)}</td>
+                                <td className={`${td} break-words`}>
+                                    {node.group || d.result === 'top' ? '' : recordedText(d)}
+                                    {!node.group && extraLinks(d).length > 0 && <div className="text-xs text-amber-300">+ {extraText(d)}</div>}
+                                </td>
                                 <td className={`${td} break-words`}>{node.group ? (d.found ? `On ${d.found.device.name}` : 'Not found') : foundText(d)}</td>
-                                <td className={td}><ResultPill device={d} /></td>
+                                <td className={td}><ResultPills device={d} /></td>
                             </tr>
                         );
                     })}

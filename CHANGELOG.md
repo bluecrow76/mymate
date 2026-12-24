@@ -27,6 +27,8 @@ of commit subjects.
   with the details, readable at any zoom. Right-click a device to open it or its map in a new tab,
   reach it with Winbox, SSH, HTTP, HTTPS or Trace, or show only it and what's behind it, with a trail
   back to where you were. A map's address can now name a device to select: `/maps/{id}?device={id}`.
+  A device with a link that matches and another to the same switch without a port, as an import can
+  leave behind, is still verified but tagged "Extra link", with a button to a map to delete it.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new

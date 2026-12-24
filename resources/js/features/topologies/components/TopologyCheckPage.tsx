@@ -6,6 +6,7 @@ import { setQuery } from '../../device-page/lib/location';
 import { quietBtn } from '../../sites/lib/ui';
 import { useTopologyCheck, type Scope, type TopologyCheck } from '../api/topologies';
 import { scopeUrl, trailText, type Step } from '../lib/scope';
+import { extraLinks } from '../lib/tree';
 import { EvidencePanel } from './EvidencePanel';
 import { ProblemsTable } from './ProblemsTable';
 import { CountPills } from './ResultPill';
@@ -23,7 +24,8 @@ export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: 
     const [selected, setSelected] = useState<number | null>(null);
     const tab: Tab = isTab(view) ? view : 'tree';
     const device = data?.devices.find((d) => d.id === selected);
-    const problems = data ? data.counts.wrong + data.counts.incomplete + data.counts.unverified : 0;
+    const problems = data ? data.devices.filter((d) => !['top', 'verified'].includes(d.result) || extraLinks(d).length > 0).length : 0;
+    const extra = data?.devices.reduce((n, d) => n + extraLinks(d).length, 0) ?? 0;
     const Table = tab === 'problems' ? ProblemsTable : TreeTable;
     const toggle = useCallback((id: number) => setSelected((s) => (s === id ? null : id)), []);
     // The diagram takes the wheel, so it fills the window instead of the page scrolling under it.
@@ -48,7 +50,7 @@ export function TopologyCheckPage({ scope, view, trail }: { scope: Scope; view: 
                 {isError && <p className="text-sm text-rose-300">Couldn't check this. It may have been deleted.</p>}
                 {data && (
                     <>
-                        <CountPills counts={data.counts} />
+                        <CountPills counts={data.counts} extra={extra} />
                         <Limits limits={data.limits} />
                         <div>
                         <Segments

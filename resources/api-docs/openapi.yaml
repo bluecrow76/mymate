@@ -4616,6 +4616,7 @@ components:
                   device: { allOf: [ { $ref: "#/components/schemas/TopologyDeviceRef" } ], nullable: true }
                   far_port: { type: string, nullable: true }
                   own_port: { type: string, nullable: true }
+                  extra: { type: boolean, description: "Another link to the same device matches the network, and this one has no port there" }
         found:
           type: object
           nullable: true
@@ -4628,6 +4629,10 @@ components:
             sure: { type: boolean, description: "False when it only fits what's recorded" }
             reads: { type: integer, description: "How many reads in a row agree" }
         virtual: { type: boolean }
+        maps:
+          type: array
+          description: The maps it's on. Only filled in for a device with an extra link.
+          items: { type: object, properties: { id: { type: integer }, name: { type: string } } }
         facts:
           type: object
           description: The latest readings and hardware details, null where unknown.

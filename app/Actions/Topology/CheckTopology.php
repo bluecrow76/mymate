@@ -171,8 +171,27 @@ class CheckTopology
             $r['evidence'] = array_map(fn (array $e) => [...$e, 'at' => $iso($e['at'])], $r['evidence']);
         }
         unset($r);
+        $rows = $this->withMaps($rows);
 
         return ['devices' => $rows, 'limits' => $limits, 'counts' => $counts, 'read_from' => $iso($from), 'read_to' => $iso($to)];
+    }
+
+    /**
+     * The maps a device with an extra link is on: that's where the link can be deleted.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function withMaps(array $rows): array
+    {
+        $extra = array_filter($rows, fn (array $r) => in_array(true, array_column($r['recorded']['links'], 'extra'), true));
+        $maps = $extra === [] ? collect() : DB::table('device_map_positions as p')->join('maps as m', 'm.id', '=', 'p.map_id')
+            ->whereIn('p.device_id', array_column($extra, 'id'))->orderBy('m.name')->orderBy('m.id')->distinct()
+            ->get(['p.device_id', 'm.id', 'm.name'])->groupBy('device_id');
+
+        return array_map(fn (array $r) => $r + [
+            'maps' => ($maps[$r['id']] ?? collect())->map(fn (object $m) => ['id' => $m->id, 'name' => $m->name])->values()->all(),
+        ], $rows);
     }
 
     /**
