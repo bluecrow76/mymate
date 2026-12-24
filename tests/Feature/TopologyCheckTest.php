@@ -203,6 +203,36 @@ class TopologyCheckTest extends TestCase
         $this->assertNull($r['recorded']['links'][0]['own_port']);
     }
 
+    public function test_a_link_without_a_port_beside_the_one_that_matches_is_extra(): void
+    {
+        $ap = $this->device('AP 1', 'ap');
+        $bay = $this->bay('Bay 1', '19', $ap);
+        $this->learns($bay, '1', $ap);
+        // As the Dude import leaves them: older, with stand-in ports.
+        $stub = NetworkInterface::factory()->create(['device_id' => $bay->id, 'name' => '-> AP 1', 'if_index' => 1_000_000]);
+        $old = Link::create(['a_device_id' => $ap->id, 'b_device_id' => $bay->id, 'b_interface_id' => $stub->id]);
+        $this->assertSame(['incomplete', false], [$this->check($ap)['result'], $this->check($ap)['recorded']['links'][0]['extra']]); // the only one isn't extra
+
+        $good = $this->link($bay, '1', $ap, null);
+        $map = Map::factory()->create(['name' => 'Floor']);
+        DB::table('device_map_positions')->insert(['map_id' => $map->id, 'device_id' => $ap->id, 'x' => 0, 'y' => 0]);
+        $r = $this->check($ap);
+        $this->assertSame(['verified', []], [$r['result'], $r['problems']]);
+        $this->assertSame([[$good->id, '1', false], [$old->id, null, true]], array_map(fn ($l) => [$l['id'], $l['far_port'], $l['extra']], $r['recorded']['links']));
+        $this->assertSame([['id' => $map->id, 'name' => 'Floor']], $r['maps']);
+
+        // Two links with real ports can be two cables.
+        $old->update(['b_interface_id' => $this->port($bay, '2')]);
+        $r = $this->check($ap);
+        $this->assertSame(['verified', [false, false], []], [$r['result'], array_column($r['recorded']['links'], 'extra'), $r['maps']]);
+        $this->assertSame($good->id, $r['recorded']['links'][0]['id']);
+
+        // When no link matches the network, it's not clear which one to keep.
+        $good->update(['a_interface_id' => $this->port($bay, '3', 'down')]);
+        $old->update(['b_interface_id' => null]);
+        $this->assertSame([false, false], array_column($this->check($ap)['recorded']['links'], 'extra'));
+    }
+
     public function test_a_wrong_port_is_told_from_a_trunk_member(): void
     {
         $bay = $this->bay('Bay 1', '19');

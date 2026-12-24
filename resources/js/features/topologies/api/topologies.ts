@@ -53,11 +53,14 @@ export interface CheckedDevice {
     reason: string | null;
     recorded: {
         parent: DeviceRef | null;
-        links: { id: number; device: DeviceRef | null; far_port: string | null; own_port: string | null }[];
+        /** The one that matches the network first. `extra`: another one does, and this has no port there. */
+        links: { id: number; device: DeviceRef | null; far_port: string | null; own_port: string | null; extra: boolean }[];
     };
     /** Where the network shows it. `sure` is false when it only fits what's recorded. */
     found: { device: DeviceRef; port: string | null; own_port: string | null; port_info: PortInfo | null; own_port_info: PortInfo | null; sure: boolean; reads: number } | null;
     virtual: boolean;
+    /** The maps it's on; only for a device with an extra link. */
+    maps: { id: number; name: string }[];
     facts: Facts;
     evidence: { title: string; detail: string | null; at: string | null }[];
     tree_parent_id: number | null;

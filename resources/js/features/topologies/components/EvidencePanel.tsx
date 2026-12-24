@@ -3,12 +3,15 @@ import { card, quietBtn } from '../../sites/lib/ui';
 import { openDevicePage } from '../../device-page/lib/location';
 import { relativeTime } from '../../../lib/relativeTime';
 import type { CheckedDevice } from '../api/topologies';
-import { fixes, foundText, recordedText } from '../lib/tree';
+import { extraLinks, fixes, foundText, portText, recordedText } from '../lib/tree';
 import { ResultPill } from './ResultPill';
+import { ViewOnMap } from './ViewOnMap';
 
 /** One device: what's recorded, what was found, and the evidence for it. */
 export function EvidencePanel({ device: d, onClose }: { device: CheckedDevice; onClose: () => void }) {
     const todo = fixes(d);
+    const extra = extraLinks(d).length;
+    const up = d.found?.device.name;
     return (
         <aside aria-label={`Why: ${d.name}`} className={`${card} sticky top-0 flex w-full flex-col gap-4 lg:max-h-full lg:w-[340px] lg:shrink-0 lg:overflow-y-auto`}>
             <div className="flex items-start justify-between gap-2">
@@ -27,6 +30,17 @@ export function EvidencePanel({ device: d, onClose }: { device: CheckedDevice; o
                 <dd className="break-words text-white/85">{foundText(d)}</dd>
             </dl>
             {d.reason && <p className="text-sm text-white/80">{d.reason}</p>}
+            {extra > 0 && (
+                <section className="flex flex-col items-start gap-1.5 rounded-xl bg-amber-500/[0.07] px-3.5 py-3 text-sm text-white/80 ring-1 ring-amber-400/25">
+                    <h3 className="font-semibold text-amber-300">{extra === 1 ? 'Extra link' : `${extra} extra links`} with no port</h3>
+                    <p>
+                        {extra === 1 ? `There's a second link to ${up} that doesn't say which port. ` : `There are ${extra} more links to ${up} that don't say which port. `}
+                        The link on {portText(d.recorded.links[0].far_port ?? '')} matches the network, so {extra === 1 ? 'this one is' : 'these are'} probably left over.
+                    </p>
+                    {d.maps.length > 0 && <p>To remove {extra === 1 ? 'it' : 'them'}, open the device on a map and delete {extra === 1 ? 'the link' : 'the links'} in its panel.</p>}
+                    <ViewOnMap device={d} />
+                </section>
+            )}
             <section className="flex flex-col gap-3">
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-white/55">Evidence</h3>
                 {d.evidence.length === 0 && <p className="text-sm text-white/60">Nothing on the network shows where it is.</p>}

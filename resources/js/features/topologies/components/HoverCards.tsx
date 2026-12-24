@@ -7,8 +7,8 @@ import { pausedSince } from '../../../lib/paused';
 import { relativeTime } from '../../../lib/relativeTime';
 import { fmtDuration } from '../../device-page/lib/format';
 import type { CheckedDevice, PortInfo } from '../api/topologies';
-import { foundText, nodeName, recordedText, type TreeNode } from '../lib/tree';
-import { ResultPill } from './ResultPill';
+import { extraLinks, extraText, foundText, nodeName, recordedText, type TreeNode } from '../lib/tree';
+import { ResultPill, ResultPills } from './ResultPill';
 
 const GAP = 10;
 const MARGIN = 8;
@@ -55,6 +55,16 @@ function Row({ name, children }: { name: string; children: ReactNode }) {
         <div className="flex gap-2.5">
             <span className="w-[76px] shrink-0 text-white/55">{name}</span>
             <span className="min-w-0 break-words text-white/90">{children}</span>
+        </div>
+    );
+}
+
+function Extra({ device: d }: { device: CheckedDevice }) {
+    if (extraLinks(d).length === 0) return null;
+    return (
+        <div className="flex gap-2.5">
+            <span className="w-[76px] shrink-0 text-amber-300">Extra link</span>
+            <span className="min-w-0 break-words text-white/90">{extraText(d)}, to {d.found?.device.name}. Probably left over.</span>
         </div>
     );
 }
@@ -106,9 +116,10 @@ export function DeviceCard({ node, behind, ...place }: { node: TreeNode; behind:
                 <span>{statusText(d)}</span>
                 <span className="font-mono text-xs text-white">{d.mgmt_ip ?? 'No IP'}</span>
             </div>
-            <div><ResultPill device={d} /></div>
+            <ResultPills device={d} />
             <Row name="Recorded">{recordedText(d)}</Row>
             <Row name="Found">{foundText(d)}</Row>
+            <Extra device={d} />
             {because && <Row name="Why">{because}</Row>}
             <Line />
             {live && f.rtt_ms !== null && <Row name="Latency">{known(`${f.rtt_ms < 10 ? f.rtt_ms.toFixed(1) : Math.round(f.rtt_ms)} ms`, f.loss_pct !== null && `${Math.round(f.loss_pct)}% loss`)}</Row>}
@@ -171,9 +182,10 @@ export function LineCard({ node, up, ...place }: { node: TreeNode; up: CheckedDe
             <Line />
             <End name={d.name} port={f?.own_port ?? null} info={f?.own_port_info ?? null} toward={up.name} />
             <Line />
-            <div><ResultPill device={d} /></div>
+            <ResultPills device={d} />
             <Row name="Recorded">{recordedText(d)}</Row>
             <Row name="Found">{foundText(d)}</Row>
+            <Extra device={d} />
             {d.reason && <Row name="Why">{d.reason}</Row>}
             {d.evidence.slice(0, 3).map((e, i) => (
                 <Row key={i} name={i === 0 ? 'Evidence' : ''}>
