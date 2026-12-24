@@ -72,14 +72,15 @@ class CheckTopology
         });
     }
 
-    /** @return array<int, array{result: string, read_at: ?string}> every device's result, for the lists of sites and maps */
+    /** @return array<int, array{result: string, extra: int, read_at: ?string}> every device's result, for the lists of sites and maps */
     public function resultsByDevice(): array
     {
         $out = [];
         foreach ($this->members() as $key => $ids) {
             $check = $this->group($key)->run();
             foreach ($check['devices'] as $r) {
-                $out[$r['id']] = ['result' => $r['result'], 'read_at' => $check['read_to']];
+                $extra = count(array_filter(array_column($r['recorded']['links'], 'extra')));
+                $out[$r['id']] = ['result' => $r['result'], 'extra' => $extra, 'read_at' => $check['read_to']];
             }
         }
 
@@ -90,7 +91,7 @@ class CheckTopology
      * Check every group and count how many reads in a row put each device in the same place.
      * Reading the same tables twice counts once.
      *
-     * @return array<int, array{result: string, read_at: ?string}> device => its result
+     * @return array<int, array{result: string, extra: int, read_at: ?string}> device => its result
      */
     public function record(): array
     {

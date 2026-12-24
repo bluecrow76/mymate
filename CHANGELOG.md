@@ -31,6 +31,7 @@ of commit subjects.
   select: `/maps/{id}?device={id}`.
   A device with a link that matches and another to the same switch without a port, as an import can
   leave behind, is still verified but tagged "Extra link", with a button to a map to delete it.
+  The lists of sites and maps count them in a column of their own, which can be sorted.
 - Paused devices now look paused. A device whose polling is turned off isn't pinged, so the
   up or down it shows is only the last one seen; until now everywhere but the Devices list drew
   it as if it were live, so a router paused while down stayed red for good. It now gets a

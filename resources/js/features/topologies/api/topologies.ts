@@ -85,6 +85,8 @@ export interface TopologyRow {
     name: string;
     device_count: number;
     counts: Counts;
+    /** Links with no port, beside one that matches. They don't change a device's result. */
+    extra_links: number;
     read_at: string | null;
 }
 
