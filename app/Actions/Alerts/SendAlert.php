@@ -268,6 +268,9 @@ class SendAlert
             $head = $still
                 ? "🔕 {$who} ".($one ? 'has' : 'have')." kept dropping for {$for}. Alerts stay suppressed until there are no drops for {$quiet}"
                 : "🔕 {$who} ".($one ? 'keeps' : 'keep')." dropping, so repeat alerts are suppressed until there are no drops for {$quiet}";
+            $subject = $still
+                ? "🔕 {$who} ".($one ? 'has' : 'have')." kept dropping for {$for}, alerts still suppressed"
+                : "🔕 {$who} ".($one ? 'keeps' : 'keep').' dropping, repeat alerts suppressed';
             $list = $one ? '' : self::shortList($names, ', ').'. ';
             $more = in_array(AlertCondition::DeviceDown->value, $settings['conditions'], true)
                 ? 'An outage of '.self::duration($settings['outage_minutes']).' or more is still reported.' : '';
@@ -277,7 +280,7 @@ class SendAlert
                     // Its first line is kept short, so the list goes under it. Only a new alert pings the mention.
                     $this->postDiscord($transport->config, DiscordMessage::simple($head, trim($list.$more)));
                 } else {
-                    $this->deliver($transport, trim("{$head} {$list}{$more}"));
+                    $this->deliver($transport, trim("{$head} {$list}{$more}"), subject: $subject);
                 }
             } catch (\Throwable $e) {
                 EngineLog::error('alert: flapping notice failed', [
