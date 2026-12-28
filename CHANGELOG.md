@@ -58,6 +58,13 @@ of commit subjects.
   need raising, worked out from the last 15 minutes' polling and the database connections free.
 - `MYMATE_POLL_PROCESSES` and `MYMATE_DISCOVER_PROCESSES` set how many Horizon workers polling and
   discovery may use (20 and 4 in production). The poll worker limit was fixed at 20 before.
+- Updates as a site comes back. A device-down policy can **Send updates as devices behind it come
+  back**: after a router's or switch's own recovery, at most one message a minute says which more
+  devices have returned, counting from the last message ("[+2/6]", then "[+4/4]"). A message says
+  UPDATE while something is still down, and RESOLVED when all of it is back. A switch that went down
+  before its router is reported in the router's messages instead of its own. Off by default; for
+  Email (not the Short format), Teams, Discord and Telegram. If a template of yours has "[RESOLVED]"
+  typed in its recovery subject, use `[{{ alert.label }}]` instead.
 - Better alert emails. An Email transport now has a **Format**: *Rich* (HTML with the device's site,
   parent, maps, links and the dependents it's holding back, plus a plain-text copy), *Plain text*,
   or *Short* (one line, for email-to-SMS gateways, with a length limit and an optional empty
@@ -525,6 +532,15 @@ of commit subjects.
   fresh too.
 
 ### Changed
+- Device-down alerts wait for devices to boot after an outage upstream. When a router or switch
+  comes back, the devices behind it that were held back now get 5 minutes before they alert on
+  their own, instead of each sending a "down" and a "resolved" while they start up. Only time with
+  a working way up counts, so an upstream that drops again pauses the wait. Set it per policy with
+  **Wait after the upstream comes back (min)**; 0 turns it off. It applies to existing policies
+  that suppress dependents. A device that is still down after the wait says so: "still down, 5
+  minutes after SW-02 came back", with the label STILL DOWN if the alert upstream had counted it.
+- Device-down alerts count only the devices their policy covers as dependents, and a recovery counts
+  the ones its DOWN did.
 - Teams and Discord transports without a format now lead with the subject formatted emails use, such as
   "⚠️ [DOWN] core-sw-01 (10.20.0.2)" or "✅ [RESOLVED] core-sw-01 (10.20.0.2), 12 min", with the
   alert's message below it when that says more. When devices behind it were held back, the subject

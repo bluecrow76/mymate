@@ -706,6 +706,8 @@ export interface AlertPolicyParams {
     duration_minutes?: number;
     suppress_dependent?: boolean;
     use_links?: boolean; // device_down: devices with no parent are behind their map links
+    recovery_wait_minutes?: number; // device_down: minutes after an upstream returns before a device behind it alerts; missing = 5
+    recovery_updates?: boolean; // device_down: more messages as the devices behind it come back
     metric?: DeviceMetricKey;
     target?: 'links' | 'interfaces'; // low_throughput only
     interfaces?: AlertInterfaceFilter;

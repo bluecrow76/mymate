@@ -6,6 +6,7 @@ use App\Actions\Alerts\Messages\AlertMessages;
 use App\Actions\Alerts\Messages\DiscordMessage;
 use App\Actions\Alerts\Messages\DiscordPost;
 use App\Actions\Alerts\Messages\EmailContent;
+use App\Actions\Alerts\Messages\RecoveryProgress;
 use App\Actions\Alerts\Messages\TeamsCard;
 use App\Enums\AlertCondition;
 use App\Enums\TransportType;
@@ -100,17 +101,43 @@ class SendAlert
     /**
      * Notify that a previously-firing condition has cleared (recovery alert). Same
      * transports as the firing alert, prefixed so it reads as a resolution. Best-effort
-     * + isolated per transport, like {@see send()}.
+     * + isolated per transport, like {@see send()}. For a device that held others back, `$progress`
+     * says how many of them are back.
      */
-    public function sendRecovery(AlertPolicy $policy, AlertEvent $event): void
+    public function sendRecovery(AlertPolicy $policy, AlertEvent $event, ?RecoveryProgress $progress = null): void
+    {
+        $this->recover($policy, $event, $progress);
+    }
+
+    /** More of the devices behind it are back. Only for transports people read ({@see AlertTransport::getsRecoveryUpdates()}). */
+    public function sendRecoveryUpdate(AlertPolicy $policy, AlertEvent $event, RecoveryProgress $progress): void
+    {
+        $this->recover($policy, $event, $progress, updates: true);
+    }
+
+    /** The alert upstream reported this device as back. The transports that don't list devices still need its own recovery. */
+    public function sendRecoveryReportedUpstream(AlertPolicy $policy, AlertEvent $event): void
+    {
+        $this->recover($policy, $event, null, updates: false);
+    }
+
+    /** @param  bool|null  $updates  only the transports that get updates, or only those that don't; null = all */
+    private function recover(AlertPolicy $policy, AlertEvent $event, ?RecoveryProgress $progress, ?bool $updates = null): void
     {
         if ($event->shadow) {
             return;
         }
-        $message = $this->recoveryText($event);
         $context = $this->webhookContext('alert.resolved', $policy, $event);
 
         foreach ($policy->transports->where('enabled', true) as $transport) {
+            if ($updates !== null && $transport->getsRecoveryUpdates() !== $updates) {
+                continue;
+            }
+            // No update follows on these, so their one recovery is the end of it.
+            $says = $progress !== null && $progress->updates && ! $transport->getsRecoveryUpdates()
+                ? new RecoveryProgress($progress->counted, $progress->back)
+                : $progress;
+            $message = $this->recoveryText($event, $says);
             try {
                 if ($transport->type === TransportType::Nocgenie) {
                     DeliverNocgenieAlertJob::deliverLater($transport, $event, $message, $context);
@@ -118,12 +145,12 @@ class SendAlert
                     continue;
                 }
                 if ($this->isQueued($transport)) {
-                    DeliverAlertEmailJob::dispatch($transport->id, $event->id, true);
+                    dispatch((new DeliverAlertEmailJob($transport->id, $event->id, true))->saying($says));
 
                     continue;
                 }
                 if ($transport->type === TransportType::Teams) {
-                    $this->post($transport->config, $this->messages->simpleTeams($policy, $event, true, $event->message));
+                    $this->post($transport->config, $this->messages->simpleTeams($policy, $event, true, $event->message, $says));
                 } else {
                     $this->deliver($transport, $message, $context);
                 }
@@ -399,10 +426,18 @@ class SendAlert
      * not counting the recovery-confirmation wait itself. "Resolved after N min: ..." reads
      * naturally regardless of condition wording (device down, high util, ...). Instant
      * policies never set `recovery_started_at`, so they fall back to the original
-     * unprefixed "Resolved: ..." (unchanged behaviour).
+     * unprefixed "Resolved: ..." (unchanged behaviour). An update, or the message that ends a series
+     * of them, says how many of the devices behind it are back instead.
      */
-    private function recoveryText(AlertEvent $event): string
+    private function recoveryText(AlertEvent $event, ?RecoveryProgress $progress = null): string
     {
+        if ($progress !== null && ($progress->isUpdate() || $progress->followUp)) {
+            $name = preg_match('/^device:(\d+)/', $event->dedupe_key, $m) === 1 ? (string) Device::whereKey((int) $m[1])->value('name') : '';
+
+            return ($progress->isUpdate() ? '🔄 Update: ' : '✅ Resolved: ')
+                .($progress->followUp ? '' : "{$name} is back. ")
+                .count($progress->back).' of '.count($progress->counted).' devices behind '.($progress->followUp ? $name : 'it').' are back.';
+        }
         if ($event->breach_started_at !== null && $event->recovery_started_at !== null) {
             $minutes = (int) $event->breach_started_at->diffInMinutes($event->recovery_started_at);
             if ($minutes > 0) {
@@ -555,14 +590,14 @@ class SendAlert
     }
 
     /** Write one alert with the transport's template, and send it ({@see DeliverAlertEmailJob}). */
-    public function deliverFormatted(AlertTransport $transport, AlertPolicy $policy, AlertEvent $event, bool $recovery): void
+    public function deliverFormatted(AlertTransport $transport, AlertPolicy $policy, AlertEvent $event, bool $recovery, ?RecoveryProgress $progress = null): void
     {
         if ($transport->type === TransportType::Discord) {
-            $this->deliverDiscord($transport, $policy, $event, $recovery);
+            $this->deliverDiscord($transport, $policy, $event, $recovery, $progress);
 
             return;
         }
-        $context = $this->messages->context($policy, $event, $recovery);
+        $context = $this->messages->context($policy, $event, $recovery, $progress);
         if ($transport->type === TransportType::Teams) {
             try {
                 $this->post($transport->config, $this->messages->teams($transport, $context, $recovery), timeout: 15);
@@ -572,7 +607,7 @@ class SendAlert
                 }
                 // It won't take the card (too big, or something in it): the plain one still says it.
                 EngineLog::warning('alert: Teams refused the card, sent the plain message', ['transport_id' => $transport->id, 'error' => OutboundError::reason($e)]);
-                $this->post($transport->config, $this->messages->simpleTeams($policy, $event, $recovery, $event->message), timeout: 15);
+                $this->post($transport->config, $this->messages->simpleTeams($policy, $event, $recovery, $event->message, $progress), timeout: 15);
             }
 
             return;
@@ -580,10 +615,10 @@ class SendAlert
         $this->deliverEmail($transport, $this->messages->email($transport, $context, $recovery));
     }
 
-    private function deliverDiscord(AlertTransport $transport, AlertPolicy $policy, AlertEvent $event, bool $recovery): void
+    private function deliverDiscord(AlertTransport $transport, AlertPolicy $policy, AlertEvent $event, bool $recovery, ?RecoveryProgress $progress): void
     {
         if ($transport->isFormatted()) {
-            $context = $this->messages->context($policy, $event, $recovery);
+            $context = $this->messages->context($policy, $event, $recovery, $progress);
             try {
                 $this->discordCard($transport, fn (bool $textLinks) => $this->messages->discord($transport, $context, $recovery, textLinks: $textLinks));
 
@@ -596,7 +631,7 @@ class SendAlert
             }
         }
         $text = $recovery ? $event->message : $this->firingText($event);
-        $this->postDiscord($transport->config, $this->messages->simpleDiscord($transport, $policy, $event, $recovery, $text));
+        $this->postDiscord($transport->config, $this->messages->simpleDiscord($transport, $policy, $event, $recovery, $text, $progress));
     }
 
     /**
