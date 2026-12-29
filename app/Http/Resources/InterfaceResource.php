@@ -42,6 +42,10 @@ class InterfaceResource extends JsonResource
             'aggregate_interface_id' => $this->aggregate_interface_id,
             'trunk_seen_up_at' => $this->trunk_seen_up_at, // first seen up, null = never (or not a trunk)
             'expected_members' => $this->expected_members, // how many members should be up, null = all of them
+            // MLAG (RouterOS login needed): the id a trunk shares with its other half on the pair's other
+            // switch, and whether this port leads to that switch.
+            'mlag_id' => $this->mlag_id,
+            'mlag_peer_port' => (bool) $this->mlag_peer_port,
         ];
     }
 }

@@ -43,7 +43,8 @@ of commit subjects.
   Trunks that are down and have never been seen up (empty slots a UniFi switch always lists, bonds set
   up ahead of time) are folded into one "not in use" row; one moves to the list the first time it comes
   up, and stays there. An "Expand all" / "Collapse all" button opens or closes every trunk at once.
-  Two new migrations, on `interfaces`.
+  With a RouterOS login, a trunk's MLAG id and the port to the pair's other switch are read too.
+  Three new migrations, on `interfaces`.
 - The device form's "RouterOS API credential (for OSPF)" is now "(alongside SNMP)" and says what it's
   used for: OSPF, trunk members, the looking glass and syslog setup.
 - Topologies (new menu entry, and a button on each site's page): checks recorded parents and links
@@ -64,6 +65,12 @@ of commit subjects.
   A device with a link that matches and another to the same switch without a port, as an import can
   leave behind, is still verified but tagged "Extra link", with a button to a map to delete it.
   The lists of sites and maps count them in a column of their own, which can be sorted.
+  A trunk and its member ports count as one place: a link belongs on the trunk, and one recorded on a
+  member port is incomplete. A device on an MLAG pair is on both switches: either can be its parent,
+  and it should have a link to each. The pair is read from RouterOS, or worked out from LLDP and MAC
+  tables where there's no login (which never makes anything wrong). Trunks show how many of their ports are up,
+  and an MLAG leg that's down is tagged. Where My Mate can't see all of a trunk's members it says so instead of
+  calling a port wrong.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new
