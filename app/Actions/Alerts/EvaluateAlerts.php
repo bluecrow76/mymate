@@ -98,6 +98,9 @@ class EvaluateAlerts
     /** @var array<int, array{policies: array<int, AlertPolicy>, drops: int}> devices found flapping in this run */
     private array $flapping = [];
 
+    /** The ports a unit alert speaks for in this pass. */
+    private ?UnitCover $cover = null;
+
     public function __construct(private SendAlert $sender, private SuppressFlappingDevices $suppressFlapping) {}
 
     public function __invoke(): void
@@ -136,6 +139,18 @@ class EvaluateAlerts
                 $claimed[$cond][$id] = true;
             }
         }
+
+        $this->cover = UnitCover::build(
+            $policies,
+            function (AlertPolicy $policy, Builder $query, string $column) use ($scopes): void {
+                $this->scopeExcept = $scopes[$policy->id]['except'];
+                $this->scopeQuery($query, $column, $scopes[$policy->id]['ids']);
+            },
+            // Not this policy's to tell, or an alert suppressed device whose unit alert is held.
+            fn (AlertPolicy $policy, int $deviceId): bool => ($scopes[$policy->id]['ids'] === null && isset($claimed[self::claimBucket($policy)][$deviceId]))
+                || $this->suppressed->holding("device:{$deviceId}", AlertCondition::DeviceUnits) !== null,
+            $guard,
+        );
 
         foreach ($policies as $policy) {
             $suppress = $scopes[$policy->id]['ids'] === null
@@ -290,6 +305,9 @@ class EvaluateAlerts
         // to it, but not sent on its own: the root alert speaks for it. Roots are handled first so
         // their events exist by the time the alerts under them look for them.
         $active = array_map(ActiveAlert::from(...), $active);
+        if ($policy->condition === AlertCondition::InterfaceDown) {
+            $active = $this->leaveToUnits($active, $open);
+        }
         $roots = array_filter($active, fn (ActiveAlert $a) => $a->rootKey === null);
         $active = $roots + array_diff_key($active, $roots);
 
@@ -493,6 +511,29 @@ class EvaluateAlerts
     }
 
     /**
+     * Port alerts without the ports a unit alert speaks for. One that was already sent stays open.
+     *
+     * @param  array<string, ActiveAlert>  $active
+     * @param  Collection<string, AlertEvent>  $open
+     * @return array<string, ActiveAlert>
+     */
+    private function leaveToUnits(array $active, Collection $open): array
+    {
+        foreach ($active as $key => $alert) {
+            if (preg_match('/:iface:(\d+)$/', $key, $m) !== 1 || ($open->has($key) && $open->get($key)->status !== 'pending')) {
+                continue;
+            }
+            if ($this->cover?->takes((int) $m[1])) {
+                unset($active[$key]);
+            } elseif ($this->cover?->watches((int) $m[1])) {
+                $active[$key] = $alert->with(['holdMinutes' => 1]);
+            }
+        }
+
+        return $active;
+    }
+
+    /**
      * Of these cleared alerts, the ones that only cleared because their device is down. The health
      * conditions don't judge a down device's latency, loss, port speeds or restarts, so silence from
      * them means "can't tell", not "recovered". A paused device, or one the policy no longer covers,
@@ -505,7 +546,7 @@ class EvaluateAlerts
      */
     private function downAndUnjudged(AlertPolicy $policy, array $keys, ?array $scope, array $claimed): array
     {
-        if (! in_array($policy->condition, [AlertCondition::ConnectionHealth, AlertCondition::SiteHealth, AlertCondition::TrunkPorts], true)) {
+        if (! in_array($policy->condition, [AlertCondition::ConnectionHealth, AlertCondition::SiteHealth, AlertCondition::TrunkPorts, AlertCondition::DeviceUnits], true)) {
             return [];
         }
         $inScope = $scope === null ? null : array_flip($scope);
@@ -574,6 +615,11 @@ class EvaluateAlerts
                 fn (Builder $query, string $column) => $this->scopeQuery($query, $column, $scope),
                 $claimed,
                 fn (int $deviceId): bool => $guard->covers($deviceId),
+                $this->cover,
+            ),
+            AlertCondition::DeviceUnits => app(UnitAlerts::class)(
+                $policy,
+                fn (Builder $query, string $column) => $this->scopeQuery($query, $column, $scope),
             ),
             AlertCondition::UpgradeFailed => $this->failedUpgrades($scope),
             // Discovery candidates aren't devices yet -> device-scope doesn't apply; always fleet-wide.

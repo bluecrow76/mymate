@@ -51,6 +51,20 @@ Since {{ alert.started_at | date: "%H:%M %Z, %-d %b" }}{% if alert.duration %} (
 {% endfor %}
 {% endif -%}
 {% endif -%}
+{% if units -%}
+| Unit | Role | State |
+| --- | --- | --- |
+{% for u in units.list -%}
+| {{ u.name }} | {{ u.role | default: "none" | capitalize }} | {% if u.ok %}{{ u.state }}{% else %}**{{ u.state }}**{% endif %} |
+{% endfor %}
+{% if units.included.size > 0 -%}
+Included here, not sent separately:
+
+{% for i in units.included -%}
+- [{{ i.name }}]({{ i.url }}) on {{ i.device }} {{ i.text }}
+{% endfor %}
+{% endif -%}
+{% endif -%}
 {% if device -%}
 - Site: {{ device.site | default: "none" }}
 {% if device.parent -%}
@@ -67,7 +81,7 @@ Since {{ alert.started_at | date: "%H:%M %Z, %-d %b" }}{% if alert.duration %} (
 {% endif -%}
 - Policy: {{ policy.name }}
 
-{% unless trunk %}[Open device]({{ device.url }}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
+{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
 {% if device.maps.size > 0 and trunk == nil %}
 **On maps:** {% for m in device.maps %}[{{ m.name }}]({{ m.url }}){% unless forloop.last %}, {% endunless %}{% endfor %}
 {% endif %}
@@ -99,9 +113,11 @@ LIQUID;
 {% elsif alert.update -%}
 **{{ device.name }} is back. {{ dependents_down }} of the {{ dependents_count }} devices behind it {% if dependents_down == 1 %}is{% else %}are{% endif %} still down.**
 {% else -%}
-**Resolved: {{ alert.message }}**
+**{% if units %}Resolved: {{ units.summary }}{% else %}Resolved: {{ alert.message }}{% endif %}**
 {% endif %}
 
+{% if units %}It was: {{ alert.message }}
+{% endif %}
 {% if alert.duration %}{% if alert.kind == "device_down" %}Down{% else %}From{% endif %} {{ alert.started_at | date: "%H:%M" }} to {{ alert.resolved_at | date: "%H:%M %Z" }} ({{ alert.duration }}).{% else %}Resolved at {{ alert.resolved_at | date: "%H:%M %Z" }}.{% endif %}
 
 {% if trunk -%}
@@ -121,11 +137,25 @@ LIQUID;
 {% endfor %}
 {% endif -%}
 {% endif -%}
+{% if units -%}
+| Unit | Role | State |
+| --- | --- | --- |
+{% for u in units.list -%}
+| {{ u.name }} | {{ u.role | default: "none" | capitalize }} | {% if u.ok %}{{ u.state }}{% else %}**{{ u.state }}**{% endif %} |
+{% endfor %}
+{% if units.included.size > 0 -%}
+Included here, not sent separately:
+
+{% for i in units.included -%}
+- [{{ i.name }}]({{ i.url }}) on {{ i.device }} {{ i.text }}
+{% endfor %}
+{% endif -%}
+{% endif -%}
 {% if device -%}
 - Site: {{ device.site | default: "none" }}
 - Policy: {{ policy.name }}
 
-{% unless trunk %}[Open device]({{ device.url }}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
+{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
 {% else -%}
 Policy: {{ policy.name }}
 

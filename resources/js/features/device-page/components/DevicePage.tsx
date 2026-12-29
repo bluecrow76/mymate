@@ -12,6 +12,7 @@ import { parseDeviceRoute, setQuery, showOnMap, useLocationHref } from '../lib/l
 import { OverviewTab } from './OverviewTab';
 import { GraphsTab } from './GraphsTab';
 import { PortsTab } from './PortsTab';
+import { UnitsTab } from './UnitsTab';
 import { PortPage } from './PortPage';
 import { EventsTab } from './EventsTab';
 import { SyslogList } from '../../syslog/components/SyslogList';
@@ -24,7 +25,7 @@ import { pushToast } from '../../../lib/toast';
 import { useStopSuppressions } from '../../alerts/api/alertSuppressions';
 import type { Device, DeviceStatus } from '../../../types';
 
-type Tab = 'overview' | 'graphs' | 'ports' | 'neighbors' | 'events' | 'syslog' | 'config';
+type Tab = 'overview' | 'graphs' | 'ports' | 'units' | 'neighbors' | 'events' | 'syslog' | 'config';
 
 const PAUSED_BADGE = { label: 'Paused', cls: 'bg-slate-500/10 text-slate-200 ring-slate-300/25' };
 const statusBadge: Record<DeviceStatus, { label: string; cls: string }> = {
@@ -58,7 +59,7 @@ function SuppressionBanner({ entry }: { entry: NonNullable<Device['alert_suppres
 
 /**
  * The full device page (GitHub #28), LibreNMS style: /devices/{id} with Overview, Graphs,
- * Ports, Neighbors, Events and Config tabs, and /devices/{id}/ports/{ifId} for one port with its billing.
+ * Ports, Units (a firewall pair or chassis stack), Neighbors, Events and Config tabs, and /devices/{id}/ports/{ifId} for one port with its billing.
  * Which device, port, tab and graph range are all in the URL, so any view can be linked.
  */
 export function DevicePage() {
@@ -86,6 +87,7 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
         { id: 'overview', label: 'Overview' },
         { id: 'graphs', label: 'Graphs' },
         { id: 'ports', label: 'Ports' },
+        ...(device?.units_kind ? [{ id: 'units' as Tab, label: 'Units' }] : []),
         // Neighbour data names devices beyond a restricted operator's maps, so the API refuses it.
         ...(restricted ? [] : [{ id: 'neighbors' as Tab, label: 'Neighbors' }]),
         { id: 'events', label: 'Events' },
@@ -211,6 +213,8 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
                     <GraphsTab device={device} params={params} />
                 ) : tab === 'ports' ? (
                     <PortsTab device={device} params={params} />
+                ) : tab === 'units' ? (
+                    <UnitsTab device={device} />
                 ) : tab === 'neighbors' ? (
                     <NeighborsTab device={device} />
                 ) : tab === 'events' ? (

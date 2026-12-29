@@ -75,6 +75,7 @@ class Device extends Model
         'monitored' => 'boolean',
         'paused_at' => 'datetime',
         'looking_glass' => 'boolean',
+        'units_at' => 'datetime',
         'device_type' => DeviceType::class,
         'upgrade_status' => UpgradeStatus::class,
         'last_change' => 'datetime',
@@ -257,6 +258,12 @@ class Device extends Model
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_device_id');
+    }
+
+    /** The boxes this device is made of, when it's an HA pair or several chassis. */
+    public function units(): HasMany
+    {
+        return $this->hasMany(DeviceUnit::class)->orderBy('position')->orderBy('id');
     }
 
     public function interfaces(): HasMany
