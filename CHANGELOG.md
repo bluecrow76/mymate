@@ -86,6 +86,8 @@ of commit subjects.
   management IP, to match it up with other platforms, and the tree shows each device's own. Device names and
   "Open device" are links: click one for the device's page, or Ctrl+click or middle-click for a new tab.
   Clicking the rest of a row opens the side panel. Coming Back finds the page as it was left, ticks included.
+- Topologies: Problems sorts by any column, and can show only some kinds of evidence, such as LLDP. The review
+  then takes only the ticked devices that are shown; the others stay ticked.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new
