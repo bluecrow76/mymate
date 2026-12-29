@@ -14,6 +14,17 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Trunk alerts (new condition `trunk_ports`): an alert when a trunk (LACP group or bond) has fewer
+  member ports up than expected, and a critical one when it has none left. A cable between two
+  devices My Mate watches is one alert, not two, and it names both ends: the devices, the trunks and
+  every member link with its state, and in formatted messages the maps each is on. The device,
+  trunk and map names there are links. If one end is paused, down, in maintenance or outside the policy, the other reports
+  it. The far end comes from the neighbour history (LLDP / CDP), or the trunk's map link. Trunks that have
+  never been up don't alert. The policy form lists what would fire right away.
+- Expected ports: a trunk that is meant to run on fewer ports than it has can be told so on its port
+  page (or from the trunk alert form, or `PATCH /api/interfaces/{interface}`). It then shows as up
+  instead of degraded, its spare port as "not connected", and it only alerts below that number.
+- Tables in an alert template now read properly in plain-text emails, Teams and Discord.
 - Trunks (LACP groups, bonds) and their member ports. Discovery now learns which ports belong to
   which trunk, and a device's Ports tab lists them under it, with how many are up. A trunk that has
   lost a member shows as degraded, with its speed against what it should be, instead of plain "up".

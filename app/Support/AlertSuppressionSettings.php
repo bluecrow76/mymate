@@ -23,6 +23,7 @@ class AlertSuppressionSettings
         AlertCondition::ProbeSlow, AlertCondition::PollFailed, AlertCondition::HighMetric,
         AlertCondition::OpticalPower, AlertCondition::SyslogMatch, AlertCondition::BackupFailed,
         AlertCondition::UpgradeFailed, AlertCondition::ConnectionHealth, AlertCondition::SiteHealth,
+        AlertCondition::TrunkPorts,
     ];
 
     private const DEFAULT_CONDITIONS = ['device_down', 'interface_down', 'probe_down', 'probe_slow', 'poll_failed'];

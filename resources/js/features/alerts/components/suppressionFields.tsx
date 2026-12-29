@@ -33,6 +33,7 @@ const TYPE_LABELS: Partial<Record<AlertConditionType, string>> = {
     upgrade_failed: 'Upgrade failed',
     connection_health: 'Connection health',
     site_health: 'Site health',
+    trunk_ports: 'Trunk lost ports',
 };
 export const typeLabel = (t: string) => TYPE_LABELS[t as AlertConditionType] ?? t;
 
