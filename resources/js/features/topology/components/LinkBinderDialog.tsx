@@ -7,10 +7,17 @@ import { useCreateLink } from '../api/createLink';
 import { useIsAdmin } from '../../auth/api/auth';
 import { MediaTypePicker } from './MediaTypePicker';
 import { DevicePicker } from '../../../components/DevicePicker';
+import { setMapLinksShown } from '../../../lib/shellStore';
 import type { Device, LinkMediaType, NetworkInterface } from '../../../types';
 import { useEscapeToClose } from '../../../lib/useEscapeToClose';
 
 export type PendingLink = { aDeviceId: number; bDeviceId: number; aHandle?: string | null; bHandle?: string | null };
+
+/** A link added while the map's links are hidden would look like nothing happened: show them. */
+function afterCreate(onClose: () => void) {
+    setMapLinksShown(true);
+    onClose();
+}
 
 const field =
     'w-full rounded-xl bg-white/[0.03] px-3 py-2 text-sm text-white ring-1 ring-white/10 outline-none ' +
@@ -184,7 +191,7 @@ export function AddLinkDialog({ aDevice, onClose }: { aDevice: Device; onClose: 
                 b_interface_id: bPingOnly ? null : Number(bIf),
                 media_type: media,
             },
-            { onSuccess: onClose },
+            { onSuccess: () => afterCreate(onClose) },
         );
     }
 
@@ -294,7 +301,7 @@ export function LinkBinderDialog({
                 b_handle: pending.bHandle ?? null,
                 media_type: media,
             },
-            { onSuccess: onClose },
+            { onSuccess: () => afterCreate(onClose) },
         );
     }
 
