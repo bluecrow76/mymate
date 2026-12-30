@@ -96,7 +96,7 @@ of commit subjects.
   placed, once other virtual machines are recorded on the cluster.
 - Topologies: a port with more than one MAC says whose the others are. The diagram's cards name the first
   five, and the side panel lists them all, with names, IPs and MACs, split into devices in My Mate and the
-  rest. Copy one or all of them, ready to paste into a spreadsheet.
+  rest. Copy one MAC, or the whole list ready to paste into a spreadsheet.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new
