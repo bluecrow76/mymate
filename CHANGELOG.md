@@ -92,7 +92,8 @@ of commit subjects.
   access point or Internet node, so a cluster's address or a host of unknown type no longer leaves it asking
   for a host. A router or switch counts too when it has the device on a container port (`veth...`). Virtual
   machines that run router software are recognized without being polled, and a device that shares its MAC with
-  another, as a cluster's address does, says so.
+  another, as a cluster's address does, says so. The machine that answers for a cluster's address is still
+  placed, once other virtual machines are recorded on the cluster.
 - Alert suppressed devices, for a device that keeps sending the same alerts. It stays monitored, but
   its repeat alerts (device, port and probe down, slow probes and failed polling by default) are
   recorded instead of sent, for as long as you choose, up to 30 days. Add devices on the new
