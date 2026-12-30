@@ -610,6 +610,7 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     // The Topologies page: recorded parents and links checked against what the network reports.
     Route::get('topologies', [TopologyController::class, 'index'])->name('topologies.index');
     Route::get('topologies/check', [TopologyController::class, 'show'])->name('topologies.check');
+    Route::get('topologies/devices/{device}/port-macs', [TopologyController::class, 'portMacs'])->whereNumber('device')->name('topologies.port-macs');
     // The Smokeshow page: its menu, the devices of what's picked there in topology order, finding one,
     // and alike devices as one graph.
     Route::get('smokeshow/menu', [SmokeshowController::class, 'menu'])->name('smokeshow.menu');
