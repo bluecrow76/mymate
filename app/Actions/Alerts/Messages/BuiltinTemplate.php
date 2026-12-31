@@ -66,7 +66,7 @@ Included here, not sent separately:
 {% endif -%}
 {% endif -%}
 {% if device -%}
-- Site: {{ device.site | default: "none" }}
+- Site: {% if device.site_url %}[{{ device.site }}]({{ device.site_url }}) ([Open site Smokeshow]({{ device.site_smokeshow_url }})){% else %}none{% endif %}
 {% if device.parent -%}
 - Parent: [{{ device.parent.name }} ({{ device.parent.ip }})]({{ device.parent.url }}), {{ device.parent.status }}
 {% endif -%}
@@ -83,7 +83,8 @@ Included here, not sent separately:
 
 {% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
 {% if device.maps.size > 0 and trunk == nil %}
-**On maps:** {% for m in device.maps %}[{{ m.name }}]({{ m.url }}){% unless forloop.last %}, {% endunless %}{% endfor %}
+**On maps:**{% for m in device.maps %}\
+[{{ m.name }}]({{ m.url }}) - [Availability]({{ m.availability_url }}), [Smokeshow]({{ m.smokeshow_url }}){% endfor %}
 {% endif %}
 {% else -%}
 Alert Policy: {{ policy.name }}
@@ -152,7 +153,7 @@ Included here, not sent separately:
 {% endif -%}
 {% endif -%}
 {% if device -%}
-- Site: {{ device.site | default: "none" }}
+- Site: {% if device.site_url %}[{{ device.site }}]({{ device.site_url }}) ([Open site Smokeshow]({{ device.site_smokeshow_url }})){% else %}none{% endif %}
 - Alert Policy: {{ policy.name }}
 
 {% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
