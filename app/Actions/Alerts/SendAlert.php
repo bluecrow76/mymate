@@ -176,6 +176,9 @@ class SendAlert
     public function sendPaused(AlertPolicy $policy, array $events, array $devices): void
     {
         $message = self::pausedText($events, $devices);
+        $alerts = count($events);
+        $subject = '⏸ '.(count($devices) === 1 ? "{$devices[0]} is" : count($devices).' devices are')
+            ." paused, {$alerts} ".($alerts === 1 ? 'alert' : 'alerts').' closed';
 
         foreach ($policy->transports->where('enabled', true) as $transport) {
             $perAlert = in_array($transport->type, [TransportType::Webhook, TransportType::Nocgenie], true);
@@ -185,7 +188,7 @@ class SendAlert
                         if ($transport->type === TransportType::Discord) {
                             $this->postDiscord($transport->config, DiscordMessage::simple($message)); // only a new alert pings the mention
                         } else {
-                            $this->deliver($transport, $message);
+                            $this->deliver($transport, $message, subject: $subject);
                         }
 
                         continue;
