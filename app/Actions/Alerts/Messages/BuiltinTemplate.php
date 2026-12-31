@@ -83,8 +83,11 @@ Included here, not sent separately:
 
 {% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
 {% if device.maps.size > 0 and trunk == nil %}
-**On maps:**{% for m in device.maps %}\
-[{{ m.name }}]({{ m.url }}) - [Availability]({{ m.availability_url }}), [Smokeshow]({{ m.smokeshow_url }}){% endfor %}
+**On maps:**
+
+{% for m in device.maps -%}
+- [{{ m.name }}]({{ m.url }}) ([Availability]({{ m.availability_url }}), [Smokeshow]({{ m.smokeshow_url }}))
+{% endfor %}
 {% endif %}
 {% else -%}
 Alert Policy: {{ policy.name }}
@@ -158,8 +161,11 @@ Included here, not sent separately:
 
 {% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
 {% if device.maps.size > 0 and trunk == nil %}
-**On maps:**{% for m in device.maps %}\
-[{{ m.name }}]({{ m.url }}) - [Availability]({{ m.availability_url }}), [Smokeshow]({{ m.smokeshow_url }}){% endfor %}
+**On maps:**
+
+{% for m in device.maps -%}
+- [{{ m.name }}]({{ m.url }}) ([Availability]({{ m.availability_url }}), [Smokeshow]({{ m.smokeshow_url }}))
+{% endfor %}
 {% endif %}
 {% else -%}
 Alert Policy: {{ policy.name }}
