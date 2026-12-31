@@ -68,7 +68,7 @@ Included here, not sent separately:
 {% if device -%}
 - Site: {{ device.site | default: "none" }}
 {% if device.parent -%}
-- Parent: {{ device.parent.name }} ({{ device.parent.ip }}), {{ device.parent.status }}
+- Parent: [{{ device.parent.name }} ({{ device.parent.ip }})]({{ device.parent.url }}), {{ device.parent.status }}
 {% endif -%}
 {% if device.agent -%}
 - Agent: {{ device.agent }}
@@ -79,14 +79,14 @@ Included here, not sent separately:
 {% if interface and trunk == nil -%}
 - Interface: {{ interface.name }}
 {% endif -%}
-- Policy: {{ policy.name }}
+- Alert Policy: {{ policy.name }}
 
-{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
+{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
 {% if device.maps.size > 0 and trunk == nil %}
 **On maps:** {% for m in device.maps %}[{{ m.name }}]({{ m.url }}){% unless forloop.last %}, {% endunless %}{% endfor %}
 {% endif %}
 {% else -%}
-Policy: {{ policy.name }}
+Alert Policy: {{ policy.name }}
 
 [Alerts]({{ links.alerts }})
 {% endif %}
@@ -153,11 +153,11 @@ Included here, not sent separately:
 {% endif -%}
 {% if device -%}
 - Site: {{ device.site | default: "none" }}
-- Policy: {{ policy.name }}
+- Alert Policy: {{ policy.name }}
 
-{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }}) · [Alerts]({{ links.alerts }})
+{% unless trunk %}[{% if units %}Units{% else %}Open device{% endif %}]({% if units %}{{ units.url }}{% else %}{{ device.url }}{% endif %}) · {% endunless %}[Events]({{ device.events_url }})
 {% else -%}
-Policy: {{ policy.name }}
+Alert Policy: {{ policy.name }}
 
 [Alerts]({{ links.alerts }})
 {% endif %}
