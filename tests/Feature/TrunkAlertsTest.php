@@ -396,6 +396,7 @@ class TrunkAlertsTest extends TestCase
 
         $rich = $email(MessageFormat::Rich);
         $this->assertStringContainsString('[TRUNK LOST A PORT] core-1 (10.0.0.1) Trk1 to tor-1 bond1: 1 of 2 ports up', $rich->subject);
+        $this->assertStringStartsWith('✅ [TRUNK] core-1 (10.0.0.1) Trk1 to tor-1 bond1: ', $email(MessageFormat::Rich, true)->subject);
         foreach ([[$a, 'Trk1'], [$b, 'bond1']] as [$device, $trunk]) {
             $this->assertMatchesRegularExpression("#<a[^>]+href=\"https://mate\.test/devices/{$device->id}\"[^>]*>{$device->name}</a>#", $rich->html);
             $this->assertMatchesRegularExpression("#<a[^>]+href=\"https://mate\.test/devices/{$device->id}/ports/{$this->port($device, $trunk)->id}\"[^>]*>{$trunk}</a>#", $rich->html);

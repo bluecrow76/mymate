@@ -53,7 +53,7 @@ class RecoveryUpdatesSuppressionTest extends TestCase
     private function messages(): array
     {
         return collect(Http::recorded())->map(fn ($r) => (string) $r[0]['text'])
-            ->map(fn (string $t) => preg_match('/^\S+ (\[[A-Z ]+\](?: \[\+[\d\/]+\])?) (\S+)/u', $t, $m) === 1 ? "{$m[1]} {$m[2]}" : $t)->values()->all();
+            ->map(fn (string $t) => preg_match('/^(?:⚠️ )?((?:\S+ )?\[[A-Z ]+\](?: \[\+[\d\/]+\])?) (\S+)/u', $t, $m) === 1 ? "{$m[1]} {$m[2]}" : $t)->values()->all();
     }
 
     public function test_a_held_router_alert_leaves_the_switch_to_report_itself(): void
@@ -67,7 +67,7 @@ class RecoveryUpdatesSuppressionTest extends TestCase
         $this->up($this->router, $this->switch, $this->ap);
         $this->runUntil(900);
 
-        $this->assertSame(['[DOWN] [+1] SW', '[RESOLVED] [+1/1] SW'], $this->messages());
+        $this->assertSame(['[DOWN] [+1] SW', '✅ [UP] [+1/1] SW'], $this->messages());
         $this->assertSame(0, AlertEvent::whereNotNull('recovery_waiting')->count());
     }
 
@@ -94,7 +94,7 @@ class RecoveryUpdatesSuppressionTest extends TestCase
         $this->up($this->switch, $this->ap);
         $this->runUntil(1200);
 
-        $this->assertSame(['[DOWN] [+2] RTR', '[UPDATE] [+0/2] RTR', '[RESOLVED] [+2/2] RTR'], $this->messages());
+        $this->assertSame(['[DOWN] [+2] RTR', '🔄 [UP] [+0/2] RTR', '✅ [UP] [+2/2] RTR'], $this->messages());
     }
 
     public function test_updates_end_when_the_router_drops_again_and_that_is_held(): void
@@ -110,7 +110,7 @@ class RecoveryUpdatesSuppressionTest extends TestCase
         $this->up($this->router, $this->switch, $this->ap);
         $this->runUntil(1000);
 
-        $this->assertSame(['[DOWN] [+2] RTR', '[UPDATE] [+0/2] RTR'], $this->messages());
+        $this->assertSame(['[DOWN] [+2] RTR', '🔄 [UP] [+0/2] RTR'], $this->messages());
         $this->assertSame(0, AlertEvent::whereNotNull('recovery_waiting')->count());
     }
 
