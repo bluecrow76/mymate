@@ -95,7 +95,7 @@ class FlappingSuppressionTest extends TestCase
     private function sent(string $with, string $to = 'ops'): array
     {
         return Http::recorded(fn ($r) => str_ends_with($r->url(), "/{$to}"))
-            ->map(fn (array $r) => (string) $r[0]['text'])->filter(fn (string $t) => str_contains($t, $with) && ! str_contains($t, 'Resolved'))->values()->all();
+            ->map(fn (array $r) => (string) $r[0]['text'])->filter(fn (string $t) => str_contains($t, $with) && ! str_contains($t, 'The original alert was'))->values()->all();
     }
 
     private function entry(): ?AlertSuppression

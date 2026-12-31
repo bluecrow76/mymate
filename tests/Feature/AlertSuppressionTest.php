@@ -133,7 +133,7 @@ class AlertSuppressionTest extends TestCase
         $this->goes($device, DeviceStatus::Up);
         $this->evaluate();
         $this->assertCount(2, $this->sent());
-        $this->assertStringContainsString('Resolved', $this->sent()[1]);
+        $this->assertStringContainsString('is back up', $this->sent()[1]);
     }
 
     public function test_devices_that_stay_down_are_reported_once_together_and_then_recover_normally(): void
@@ -257,7 +257,7 @@ class AlertSuppressionTest extends TestCase
 
         $this->goes($devices[2], DeviceStatus::Up);
         $this->evaluate();
-        $this->assertStringContainsString('Resolved', $this->sent()[1]);
+        $this->assertStringContainsString('is back up', $this->sent()[1]);
     }
 
     public function test_a_webhook_gets_each_released_alert_on_its_own(): void

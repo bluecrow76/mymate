@@ -106,7 +106,8 @@ class RecoveryUpdatesTest extends TestCase
         $this->assertSame(['[DOWN] [+6] RTR', '🔄 [UP] [+0/6] RTR', '🔄 [UP] [+2/6] RTR', '✅ [UP] [+4/4] RTR'], $this->messages());
         // A program or a text message gets one DOWN and one recovery.
         $this->assertCount(2, $this->textsTo('slack'));
-        $this->assertStringStartsWith('✅ Resolved', $this->textsTo('slack')[1]);
+        $this->assertStringStartsWith('✅ RTR', $this->textsTo('slack')[1]);
+        $this->assertStringContainsString('is back up (down ', $this->textsTo('slack')[1]);
         $this->assertNull($this->eventFor($this->router)->recovery_waiting);
     }
 
@@ -535,9 +536,9 @@ class RecoveryUpdatesTest extends TestCase
 
         $first = $write(new RecoveryProgress($ids, [$ids[0]], updates: true));
         $this->assertStringContainsString('RTR is back. 1 of the 2 devices behind it is still down.', $first);
-        $this->assertStringNotContainsString('Resolved:', $first);
+        $this->assertStringNotContainsString('The original alert was', $first);
         $this->assertStringContainsString('Still down: AP-2 ('.$this->ap[2]->mgmt_ip.'), alerting separately', $write(new RecoveryProgress($ids, [$ids[0]], [$ids[1]], true, true)));
-        $this->assertStringContainsString('Resolved: Device RTR', $write(new RecoveryProgress($ids, $ids, updates: true)));
+        $this->assertStringContainsString('The original alert was: Device RTR', $write(new RecoveryProgress($ids, $ids, updates: true)));
     }
 
     public function test_telegram_gets_updates_in_plain_words(): void

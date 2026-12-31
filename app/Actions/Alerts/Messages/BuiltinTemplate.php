@@ -117,11 +117,11 @@ LIQUID;
 {% elsif alert.update -%}
 **{{ device.name }} is back. {{ dependents_down }} of the {{ dependents_count }} devices behind it {% if dependents_down == 1 %}is{% else %}are{% endif %} still down.**
 {% else -%}
-**{% if units %}Resolved: {{ units.summary }}{% else %}Resolved: {{ alert.message }}{% endif %}**
+**{{ alert.resolved_message }}**
+
+The original alert was: {{ alert.message }}
 {% endif %}
 
-{% if units %}It was: {{ alert.message }}
-{% endif %}
 {% if alert.duration %}{% if alert.kind == "device_down" %}Down{% else %}From{% endif %} {{ alert.started_at | date: "%H:%M" }} to {{ alert.resolved_at | date: "%H:%M %Z" }} ({{ alert.duration }}).{% else %}Resolved at {{ alert.resolved_at | date: "%H:%M %Z" }}.{% endif %}
 
 {% if trunk -%}

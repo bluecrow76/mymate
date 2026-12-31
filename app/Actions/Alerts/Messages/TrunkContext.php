@@ -94,11 +94,20 @@ final class TrunkContext
         return $a['name'].($a['ip'] ? " ({$a['ip']})" : '')." {$a['trunk']}{$far}: {$trunk['count']}";
     }
 
+    /** "Trk1 on core-1 (10.0.0.1) has the ports it should again: 2 of 2 ports up." */
+    public static function resolved(array $trunk): string
+    {
+        $near = $trunk['near'];
+
+        return "{$near['trunk']} on {$near['name']}".($near['ip'] ? " ({$near['ip']})" : '')." has the ports it should again: {$trunk['count']}.";
+    }
+
     /** @return array<string, mixed> */
     private static function shape(TrunkState $state, ?string $level, array $near, ?array $far, array $links, ?\DateTimeInterface $seenAt): array
     {
         return [
             'level' => $level ?? $state->level ?? 'warning',
+            'ok' => $state->level === null && $state->total > 0, // now, whatever it was when it fired
             'name' => $state->trunk->name,
             'up' => $state->up, 'total' => $state->total, 'expected' => $state->expected,
             'count' => $state->trunk->oper_status === 'down' && $state->up > 0 ? "down, {$state->count()}" : $state->count(),

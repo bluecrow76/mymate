@@ -167,6 +167,11 @@ class TrunkAlertsTest extends TestCase
         $this->evaluate();
         $this->assertSame([], $this->open());
         Http::assertSentCount(3);
+
+        $says = fn () => app(AlertContext::class)->forEvent(AlertPolicy::firstOrFail(), AlertEvent::firstWhere('dedupe_key', $key), true)['alert']['resolved_message'];
+        $this->assertSame('Trk1 on core-1 (10.0.0.1) has the ports it should again: 2 of 2 ports up.', $says());
+        $this->unplug($a, $b, 1);
+        $this->assertSame('This alert is closed.', $says());
     }
 
     public function test_one_port_back_after_none_recovers_the_critical_and_keeps_the_warning(): void

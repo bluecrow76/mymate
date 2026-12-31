@@ -559,6 +559,8 @@ class DeviceUnitsTest extends TestCase
                 $this->assertStringContainsString('tab=units', $m->markdown);
             }
         }
+        $alert = app(AlertContext::class)->sample($p->condition, true)['alert'];
+        $this->assertSame('fw-b is active. fw-a is on standby and in sync.', $alert['resolved_message']);
         $m = $render->render(null, 'device_units', false, app(AlertContext::class)->forEvent($p->fresh(), $event, false));
         $this->assertStringContainsString('| fw-a | None | **Not answering** |', $m->markdown);
         $this->assertStringContainsString('FAILOVER, NO STANDBY', $m->subject);
