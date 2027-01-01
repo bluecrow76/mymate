@@ -11,6 +11,7 @@ import { setQuery, useLocationHref } from '../../device-page/lib/location';
 import { fmtDuration, fmtStamp } from '../../device-page/lib/format';
 import { Axis, useScale, useTicks, useWidth } from '../../device-page/components/eventsChart';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { usePlaceReport, type MapAvailabilityDevice, type MapAvailabilityOutage, type MapAvailabilityReboot } from '../../maps/api/mapAvailability';
 import { Cards, DeviceRow, DeviceSheet, HoverTip, Sheet, Tile, UptimeTile, type Hover } from '../../maps/components/MapAvailabilityView';
 import { RebootDot } from '../../maps/components/UptimeStrip';
@@ -135,6 +136,7 @@ function Overview({ params }: { params: URLSearchParams }) {
     const noun = sites ? 'site' : 'map';
     const { data, isLoading, isError, isFetching } = useAvailability(prefs.range, prefs.scope, prefs.list);
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
     const phone = useMediaQuery('(max-width: 639px)');
     const [open, setOpen] = useState<Set<string>>(new Set());
     const [editing, setEditing] = useState(false);
@@ -173,7 +175,7 @@ function Overview({ params }: { params: URLSearchParams }) {
         ...(siteless ? [{ key: 'none', heading: null, lanes: [siteless] }] : []),
     ].filter((g) => g.heading !== null || g.lanes.length > 0);
 
-    const filterText = prefs.scope ? describeScope(prefs.scope, maps) : null;
+    const filterText = prefs.scope ? describeScope(prefs.scope, maps, sites) : null;
 
     const counting = data ? `${data.summary.devices} of ${data.visible_devices} devices` : undefined;
     const ranges = <RangePills value={prefs.range} onChange={(range) => update({ range })} />;

@@ -5,6 +5,7 @@ import { describeScope, type FullScope } from '../../../lib/scope';
 import { devicePath, setQuery } from '../../device-page/lib/location';
 import { useCurrentUser } from '../../auth/api/auth';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { sentence } from '../../availability/components/AvailabilityControls';
 import { EVENT_RANGES } from '../../device-page/api/devicePage';
 import { isMissing, usePlace, type PlaceInfo } from '../api/places';
@@ -89,9 +90,10 @@ const WHOLE: Record<ViewedPlace['kind'], string> = { site: 'the whole site', map
 /** At a place the reader's usual filter starts off: says so, and turns it on for here. */
 export function UsualFilterNote({ place, scope, onUse }: { place: ViewedPlace; scope: FullScope; onUse: () => void }) {
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
     return (
         <p className="text-xs text-white/50">
-            Your usual filter ({describeScope(scope, maps)}) is off, so this shows {WHOLE[place.kind]}.{' '}
+            Your usual filter ({describeScope(scope, maps, sites)}) is off, so this shows {WHOLE[place.kind]}.{' '}
             <button type="button" onClick={onUse} className="text-emerald-300 underline hover:text-emerald-200">
                 Use it here
             </button>

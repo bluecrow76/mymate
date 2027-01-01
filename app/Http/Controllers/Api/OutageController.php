@@ -819,7 +819,7 @@ class OutageController extends Controller
             return [(int) $v['map_id'], (bool) ($v['submaps'] ?? true)];
         }
         $include = $v['scope']['include'] ?? null;
-        if (is_array($include) && count($include['map_ids'] ?? []) === 1) {
+        if (is_array($include) && count($include['map_ids'] ?? []) === 1 && ($include['site_ids'] ?? []) === []) {
             return [(int) $include['map_ids'][0], (bool) ($include['submaps'] ?? false)];
         }
         $place = $this->place($v);

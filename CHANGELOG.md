@@ -14,6 +14,11 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Alert policies, maintenance windows and custom sensors can target sites. Pick any sites in
+  "Applies to" or "Except", beside the device types and maps: a device matches when it's at one of
+  the sites or on one of the maps, and devices added to a site later are covered by themselves.
+  Going back to an older version keeps such a policy on the devices it matched when it was last
+  saved, rather than on every device.
 - **Availability and Outages can look at one site, map or device.** A picker beside each page's name
   chooses what it shows: Everything, or a site, map or device found by name or address (recent ones
   are kept per browser). A device brings everything below it, in Smokeshow's topology order, or can be

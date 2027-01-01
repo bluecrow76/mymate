@@ -10,12 +10,13 @@ import { displayName } from '../../../lib/deviceName';
 import { relativeTime } from '../../../lib/relativeTime';
 import { useMediaQuery } from '../../../lib/useMediaQuery';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { Sheet } from '../../maps/components/MapAvailabilityView';
 import { useShowOnMap } from '../../maps/lib/useShowOnMap';
 import { setQuery, useLocationHref } from '../../device-page/lib/location';
 import { readViewed, viewedKey, viewedParams, viewedQuery, type ViewedPlace } from '../../../lib/place';
 import { PlaceHeading, PlaceMissing, UsualFilterNote, useViewedPlace } from '../../places/components/PlaceHeading';
-import { describeScope, toCombination, type FullScope } from '../../../lib/scope';
+import { describeScope, toCombination, type FullScope, type NamedSite } from '../../../lib/scope';
 import { cleanScope, onlyType, sharedPrefs, writeShared } from '../../availability/lib/availabilityPrefs';
 import {
     ClearButton,
@@ -108,10 +109,10 @@ function causeLabel(cause: string | null): { text: string; title?: string } {
 }
 
 /** "last 24 hours, all devices, short outages shown, all outages" - for Clear's tooltip. */
-function describeFilters(f: OutageFilters, maps: NetworkMap[] | undefined): string {
+function describeFilters(f: OutageFilters, maps: NetworkMap[] | undefined, sites: NamedSite[] | undefined): string {
     return [
         rangeWords(f.range),
-        f.scope ? describeScope(f.scope, maps) : 'all devices',
+        f.scope ? describeScope(f.scope, maps, sites) : 'all devices',
         f.minDuration > 0 ? `hide under ${f.minDuration / 60} min` : 'short outages shown',
         f.hideLongDown ? 'long-term down hidden' : 'long-term down shown',
         f.state === 'all' ? 'all outages' : f.state === 'open' ? 'ongoing outages' : 'resolved outages',
@@ -263,11 +264,12 @@ function Outages({ place }: { place: ViewedPlace | null }) {
     const [panelDevice, setPanelDevice] = useState<number | null>(null);
     const [csvBusy, setCsvBusy] = useState(false);
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
     const phone = useMediaQuery('(max-width: 639px)');
     const [editing, setEditing] = useState(false); // the device filter's dialog
     const [filtersOpen, setFiltersOpen] = useState(false); // the phone's Filters sheet
     // The map the filter is narrowed to, when it includes exactly one, else the one being viewed (the chart groups by its sub-maps).
-    const selectedMapId = scope && scope.include.map_ids.length === 1 ? scope.include.map_ids[0] : place?.kind === 'map' ? place.id : null;
+    const selectedMapId = scope && scope.include.map_ids.length === 1 && scope.include.site_ids.length === 0 ? scope.include.map_ids[0] : place?.kind === 'map' ? place.id : null;
 
     const state = filter === 'all' ? undefined : filter;
     const longDownAfter = settings.longDownHours * 3600;
@@ -369,7 +371,7 @@ function Outages({ place }: { place: ViewedPlace | null }) {
     const pickGroup = (g: OutageHistogramGroup) => {
         if (g.map_id !== null) {
             const s = toCombination(scope);
-            setScope(cleanScope({ ...s, include: { ...s.include, map_ids: [g.map_id], submaps: true } }));
+            setScope(cleanScope({ ...s, include: { ...s.include, site_ids: [], map_ids: [g.map_id], submaps: true } }));
         } else if (g.type !== null) {
             setScope(onlyType(scope, g.type));
         }
@@ -539,7 +541,7 @@ function Outages({ place }: { place: ViewedPlace | null }) {
               }
             : {};
 
-    const filterText = scope ? describeScope(scope, maps) : null;
+    const filterText = scope ? describeScope(scope, maps, sites) : null;
     const emptyNote = [
         filter !== 'all' ? (filter === 'open' ? 'ongoing' : 'resolved') : null,
         bar ? `started ${windowLabel(bar)}` : rangeWords(range),
@@ -598,7 +600,7 @@ function Outages({ place }: { place: ViewedPlace | null }) {
                             </button>
                         ) : (
                             <>
-                                {filtersActive && <ClearButton onClick={clearFilters} title={`Back to ${describeFilters(defaults, maps)}`} />}
+                                {filtersActive && <ClearButton onClick={clearFilters} title={`Back to ${describeFilters(defaults, maps, sites)}`} />}
                                 {ranges}
                             </>
                         )}

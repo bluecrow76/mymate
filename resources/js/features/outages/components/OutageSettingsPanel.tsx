@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp } from '@phosphor-icons/react';
 import { describeScope } from '../../../lib/scope';
+import { useSites } from '../../geo/api/sites';
 import { FilterDialog, sentence } from '../../availability/components/AvailabilityControls';
 import {
     BUILT_IN_FILTERS,
@@ -56,6 +57,7 @@ export function OutageSettingsPanel({
     anchor: { top: number; right: number } | null; // under the gear; null = a phone sheet
     onClose: () => void;
 }) {
+    const { data: sites } = useSites();
     const d = settings.clearDefaults;
     const setDefaults = (patch: Partial<OutageFilters>) => onChange({ ...settings, clearDefaults: { ...d, ...patch } });
     const [choosing, setChoosing] = useState(false);
@@ -133,8 +135,8 @@ export function OutageSettingsPanel({
                     <div className={fieldLabel}>
                         Devices
                         <div className="flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-2 py-1.5 text-xs text-white ring-1 ring-white/10">
-                            <span className="min-w-0 truncate" title={d.scope ? sentence(describeScope(d.scope, maps)) : undefined}>
-                                {d.scope ? sentence(describeScope(d.scope, maps)) : 'Every device'}
+                            <span className="min-w-0 truncate" title={d.scope ? sentence(describeScope(d.scope, maps, sites)) : undefined}>
+                                {d.scope ? sentence(describeScope(d.scope, maps, sites)) : 'Every device'}
                             </span>
                             <span className="flex shrink-0 gap-3">
                                 {d.scope && (

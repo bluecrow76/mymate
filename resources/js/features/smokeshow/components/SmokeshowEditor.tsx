@@ -30,7 +30,7 @@ export function SmokeshowEditor({ initial, onSave, onCancel }: { initial: Smokes
                     className="w-full rounded-xl bg-white/[0.03] px-3 py-2 text-sm text-white outline-none ring-1 ring-white/10 focus:ring-2 focus:ring-emerald-400/60 max-sm:text-base"
                 />
             </label>
-            <ScopeEditor scope={draft} onChange={(s) => setDraft(toCombination(s))} preview={false} heading="Devices to show" hint="Choose at least one type, map or device" />
+            <ScopeEditor scope={draft} onChange={(s) => setDraft(toCombination(s))} preview={false} heading="Devices to show" hint="Choose at least one type, site, map or device" />
             <Matches scope={scope} />
             <div className="flex justify-end gap-2">
                 <button type="button" onClick={onCancel} className="rounded-full px-4 py-2 text-sm text-white/60 ring-1 ring-white/10 hover:text-white/90">

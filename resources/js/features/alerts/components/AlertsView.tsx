@@ -22,7 +22,8 @@ import { openDevicePage } from '../../device-page/lib/location';
 import { AlertGraphs, hasAlertGraphs } from './AlertGraphs';
 import { useIsAdmin } from '../../auth/api/auth';
 import { relativeTime } from '../../../lib/relativeTime';
-import { describeScope, hasIncludeRules, isFleetWide } from '../../../lib/scope';
+import { describeScope, hasIncludeRules, isFleetWide, type NamedSite } from '../../../lib/scope';
+import { useSites } from '../../geo/api/sites';
 import { useMaps } from '../../maps/api/maps';
 import { pushToast } from '../../../lib/toast';
 import { validationMessage } from '../../../lib/apiClient';
@@ -219,7 +220,7 @@ function FleetWideOverrideField({
             <p className="px-1 text-[11px] text-white/35">
                 When a policy for the same condition covers every device, it normally stays quiet about the devices
                 this one covers, so a problem isn't sent twice. Automatic does that when Applies to picks devices
-                (types, maps or devices), but not when it only has exceptions - "everything except access points"
+                (types, sites, maps or devices), but not when it only has exceptions - "everything except access points"
                 would otherwise silence the fleet-wide policy for nearly every device.
             </p>
         </>
@@ -1038,6 +1039,7 @@ function PolicyRow({
     policy: p,
     details,
     maps,
+    sites,
     transports,
     firing,
     isAdmin,
@@ -1047,6 +1049,7 @@ function PolicyRow({
     policy: AlertPolicy;
     details: boolean;
     maps: NetworkMap[] | undefined;
+    sites: NamedSite[] | undefined;
     transports: AlertTransport[] | undefined;
     firing: number;
     isAdmin: boolean;
@@ -1088,7 +1091,7 @@ function PolicyRow({
             {details && (
                 <div className="mt-1.5 space-y-1.5 pl-3.5">
                     {scoped ? (
-                        <ScopeChips scope={p.scope} maps={maps} deviceNames={p.coverage?.device_names} />
+                        <ScopeChips scope={p.scope} maps={maps} sites={sites} deviceNames={p.coverage?.device_names} />
                     ) : (
                         <p className="text-xs text-white/45">
                             {p.condition === 'agent_down' ? 'Applies to every remote agent' : 'Applies to newly discovered devices'}
@@ -1125,7 +1128,8 @@ function PolicyRow({
 
 function MaintenanceSection({ isAdmin }: { isAdmin: boolean }) {
     const { data: windows } = useMaintenanceWindows();
-    const { data: maps } = useMaps(); // map names for the scope summaries
+    const { data: maps } = useMaps(); // map and site names for the scope summaries
+    const { data: sites } = useSites();
     const del = useDeleteMaintenanceWindow();
     const [adding, setAdding] = useState(false);
     const [editing, setEditing] = useState<number | null>(null);
@@ -1167,7 +1171,7 @@ function MaintenanceSection({ isAdmin }: { isAdmin: boolean }) {
                                         {w.active && <span className="shrink-0 rounded-full bg-amber-500/20 px-1.5 text-[10px] font-semibold text-amber-300 ring-1 ring-amber-400/20">active</span>}
                                         {!w.enabled && <span className="shrink-0 text-[10px] text-white/30">disabled</span>}
                                     </div>
-                                    <div className="mt-0.5 truncate text-white/40">{fmtRange(w)} · {describeScope(w.scope, maps)}</div>
+                                    <div className="mt-0.5 truncate text-white/40">{fmtRange(w)} · {describeScope(w.scope, maps, sites)}</div>
                                 </div>
                                 {isAdmin && (
                                     <div className="flex shrink-0 items-center gap-1">
@@ -1418,7 +1422,8 @@ function SuppressionPage({ tab, onTab, defaultsOpen, onPolicies }: { tab: Alerts
 function AlertsMain({ tab, onTab, onPolicies }: { tab: AlertsTab; onTab: (t: AlertsTab, defaults?: boolean) => void; onPolicies: () => void }) {
     const isAdmin = useIsAdmin();
     const { data: policies } = useAlertPolicies();
-    const { data: maps } = useMaps(); // map names for the scope summaries
+    const { data: maps } = useMaps(); // map and site names for the scope summaries
+    const { data: sites } = useSites();
     const { data: transports } = useAlertTransports();
     const { data: events } = useAlertEvents();
     const onTrial = (policies ?? []).some((p) => p.params?.shadow);
@@ -1539,6 +1544,7 @@ function AlertsMain({ tab, onTab, onPolicies }: { tab: AlertsTab; onTab: (t: Ale
                                     policy={p}
                                     details={policyDetails}
                                     maps={maps}
+                                    sites={sites}
                                     transports={transports}
                                     firing={p.firing_count ?? 0}
                                     isAdmin={isAdmin}

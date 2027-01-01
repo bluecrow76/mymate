@@ -351,4 +351,19 @@ class ViewPlaceTest extends TestCase
         $sites = collect($this->getJson('/api/places')->assertOk()->json('data.sites'));
         $this->assertSame('Mast site', $sites->firstWhere('name', 'Mast')['kind_label']);
     }
+
+    public function test_a_filter_can_name_sites(): void
+    {
+        $this->actingAsUser();
+        $site = Site::factory()->create(['name' => 'Filter site', 'kind' => 'tower']);
+        $at = $this->device('filter-at', $site);
+        $this->device('filter-away', null);
+        $from = now('UTC')->subHours(2);
+        $this->outage('filter-at', $from->toDateTimeString(), $from->copy()->addMinutes(30)->toDateTimeString());
+        $this->outage('filter-away', $from->toDateTimeString(), $from->copy()->addMinutes(30)->toDateTimeString());
+
+        $scope = json_encode(['type' => 'combination', 'include' => ['site_ids' => [$site->id]], 'exclude' => []]);
+        $rows = $this->getJson('/api/outages?'.http_build_query(['range' => '24h', 'scope' => $scope]))->assertOk()->json('data');
+        $this->assertSame([$at->id], collect($rows)->pluck('device_id')->all());
+    }
 }

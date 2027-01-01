@@ -6,6 +6,7 @@ import { describeScope } from '../../../lib/scope';
 import { setQuery } from '../../device-page/lib/location';
 import { PlaceHeading, PlaceMissing, UsualFilterNote, useViewedPlace } from '../../places/components/PlaceHeading';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { usePlaceReport, type MapAvailabilityDevice } from '../../maps/api/mapAvailability';
 import { Cards, DeviceSheet, Sheet, Summary, Table } from '../../maps/components/MapAvailabilityView';
 import { SORTS, hideFullDevices, isFull, sortDevices } from '../../maps/lib/availabilityList';
@@ -67,6 +68,7 @@ export function PlaceReport({ place, params }: { place: ViewedPlace; params: URL
     const submaps = isMap && prefs.reportSubmaps !== 'off';
     const { data, isLoading, isError, isFetching } = usePlaceReport(viewedKey(place), prefs.range, { submaps, only: place.only, scope: scopeParam(prefs.scope) });
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
     const phone = useMediaQuery('(max-width: 639px)');
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -75,7 +77,7 @@ export function PlaceReport({ place, params }: { place: ViewedPlace; params: URL
 
     const shown = useMemo(() => (data ? sortDevices(hideFullDevices(data.devices, prefs.hideFull), prefs.reportSort) : []), [data, prefs.hideFull, prefs.reportSort]);
     const hiddenFull = data && prefs.hideFull ? data.devices.filter(isFull).length : 0;
-    const filterText = prefs.scope ? describeScope(prefs.scope, maps) : null;
+    const filterText = prefs.scope ? describeScope(prefs.scope, maps, sites) : null;
     const counting = data ? `${data.summary.devices} device${data.summary.devices === 1 ? '' : 's'}` : undefined;
     const where = place.kind === 'site' ? 'at this site' : isMap ? `on this map${submaps ? ' (sub-maps included)' : ''}` : place.only ? '' : 'here: this device and everything below it';
 

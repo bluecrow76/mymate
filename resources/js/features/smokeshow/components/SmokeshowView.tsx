@@ -5,6 +5,7 @@ import { copyText } from '../../../lib/copyText';
 import { describeScope, toCombination, type FullScope } from '../../../lib/scope';
 import { pushToast } from '../../../lib/toast';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { fmtStamp } from '../../device-page/lib/format';
 import { queryHref, setQuery, useLocationHref } from '../../device-page/lib/location';
 import { useGraphRange } from '../../device-page/lib/range';
@@ -260,6 +261,7 @@ function Show({
     onCustom: (name: string, scope: FullScope) => void;
 }) {
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
     const control = useGraphRange(params);
     const { range } = control;
     const span = range.to - range.from;
@@ -376,7 +378,7 @@ function Show({
           ? `${worst.of}: the ones losing the most packets over the last 30 minutes, then the slowest. Devices that are fully down are left out.`
           : place
             ? count
-            : `${describeScope(of as FullScope, maps)}${count ? `, ${count}` : ''}`;
+            : `${describeScope(of as FullScope, maps, sites)}${count ? `, ${count}` : ''}`;
     /** A filter for what's open: the map or type itself where a filter can say it, else these devices. */
     const asCustom = (): FullScope => {
         const include =

@@ -252,7 +252,7 @@ export function onlyType(scope: FullScope | null, t: DeviceType): FullScope | nu
 export function moreCount(scope: FullScope | null): number {
     if (!scope) return 0;
     const { include: i, exclude: e } = scope;
-    return i.map_ids.length + i.device_ids.length + e.map_ids.length + e.device_ids.length;
+    return i.site_ids.length + i.map_ids.length + i.device_ids.length + e.site_ids.length + e.map_ids.length + e.device_ids.length;
 }
 
 // --- Lanes: which figures a map shows, and in what order.

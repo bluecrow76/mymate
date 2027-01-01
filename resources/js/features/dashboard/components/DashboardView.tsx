@@ -5,6 +5,7 @@ import { useMapChannel } from '../../topology/hooks/useMapChannel';
 import { useDashboardCycleS, useDashboardScope } from '../../../lib/shellStore';
 import { describeScope } from '../../../lib/scope';
 import { useMaps } from '../../maps/api/maps';
+import { useSites } from '../../geo/api/sites';
 import { DeviceCard } from './DeviceCard';
 import { DashboardSelectionDialog } from './DashboardSelectionDialog';
 
@@ -25,6 +26,7 @@ export function DashboardView() {
     const scope = useDashboardScope();
     const cycleS = useDashboardCycleS();
     const { data: maps } = useMaps();
+    const { data: sites } = useSites();
 
     const [editing, setEditing] = useState(false);
     const [page, setPage] = useState(0);
@@ -85,7 +87,7 @@ export function DashboardView() {
                             {total} device{total === 1 ? '' : 's'}
                             {downCount > 0 ? <span className="text-rose-300"> - {downCount} down</span> : null}
                             {/* What the grid is narrowed to, so a wallboard says what it shows. */}
-                            {scope && <span className="text-white/35"> - {describeScope(scope, maps)}</span>}
+                            {scope && <span className="text-white/35"> - {describeScope(scope, maps, sites)}</span>}
                         </p>
                     </div>
                 </div>

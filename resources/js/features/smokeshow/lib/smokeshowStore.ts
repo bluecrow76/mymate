@@ -60,6 +60,7 @@ export function readScope(raw: unknown): FullScope | null {
         const types = Array.isArray(r.device_types) ? r.device_types : [];
         return {
             device_types: SCOPE_DEVICE_TYPES.map((t) => t.value).filter((t: DeviceType) => types.includes(t)),
+            site_ids: ids(r.site_ids),
             map_ids: ids(r.map_ids),
             submaps: r.submaps === true,
             device_ids: ids(r.device_ids),
