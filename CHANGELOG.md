@@ -14,6 +14,18 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- **Availability and Outages can look at one site, map or device.** A picker beside each page's name
+  chooses what it shows: Everything, or a site, map or device found by name or address (recent ones
+  are kept per browser). A device brings everything below it, in Smokeshow's topology order, or can be
+  viewed on its own. The rest
+  of the page works as before on just those devices, and links take the same place to the
+  other page, Smokeshow, Topologies or the site's own page, which links back. It's in the address (`/outages?view=site:12`, `map:4`, `device:34`, with `&only=1` for a
+  device alone), so it can be bookmarked or sent.
+- The Availability page lists **Sites** as well as maps: each site's uptime, downtime and outages,
+  worst first, with the devices at no site last. **Group by kind** puts them under their kind of
+  site by name, each kind saying how many of its sites had downtime.
+- New API endpoints: `availability/report`, `places`, `places/search` and `places/show`;
+  `GET /api/availability` takes `list=sites`, and every outages endpoint takes `view` and `only`.
 - Show or hide links and parents on the map page. Two new buttons on the map toolbar (and in the
   tools menu on narrow screens) switch the links and the parent lines on and off separately, and
   each browser remembers its choice. Links start shown and parents hidden; portals keep their own
@@ -552,6 +564,12 @@ of commit subjects.
   center and Other; existing sites keep their kind. The CSV import accepts a kind's name or key.
 
 ### Changed
+- A map's availability report is now the Availability page looking at that map. Its old address
+  (`/maps/12-name/availability`) still opens it. The Outages list view in the address is now `list`
+  (`?list=incidents`); links with the old `?view=incidents` still work.
+- Looking at one map no longer starts with the device filter you last used: it shows the whole map,
+  with "Use it here" to turn your usual filter on. Opening a link that carries a filter no longer
+  replaces your own saved one.
 - Interface re-discovery is spread across the discover interval instead of running for every
   device at once, and it runs, with the neighbour and MAC table reads that follow it, on its own
   `discover` queue and workers. Before, every 10 minutes the whole fleet's discovery held the poll

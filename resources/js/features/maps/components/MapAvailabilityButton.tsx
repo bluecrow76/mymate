@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { ChartBar } from '@phosphor-icons/react';
-import { mapAvailabilityPath, navigateTo, useActiveMapId } from '../../../lib/shellStore';
+import { viewedHref } from '../../../lib/place';
+import { navigateTo, useActiveMapId } from '../../../lib/shellStore';
 import { useCurrentUser } from '../../auth/api/auth';
-import { useMaps } from '../api/maps';
 import { keyHint, useMapKeys } from '../../topology/lib/shortcuts';
 import { isUncovered } from '../../topology/lib/keyboard';
 
@@ -13,8 +13,8 @@ export function useCanViewAvailability(): boolean {
 }
 
 /** Open the availability report for a map. */
-export function openMapAvailability(mapId: number, name?: string): void {
-    navigateTo(mapAvailabilityPath(mapId, name));
+export function openMapAvailability(mapId: number): void {
+    navigateTo(viewedHref('/availability', { kind: 'map', id: mapId, only: false }));
 }
 
 /**
@@ -24,14 +24,12 @@ export function openMapAvailability(mapId: number, name?: string): void {
  */
 export function MapAvailabilityButton() {
     const mapId = useActiveMapId();
-    const { data: maps } = useMaps();
     const allowed = useCanViewAvailability();
-    const name = maps?.find((m) => m.id === mapId)?.name;
 
     const buttonRef = useRef<HTMLButtonElement>(null);
     useMapKeys((e) => {
         if (e.key.toLowerCase() !== 'a' || e.shiftKey || e.repeat || !allowed || mapId === null || !isUncovered(buttonRef.current)) return false;
-        openMapAvailability(mapId, name);
+        openMapAvailability(mapId);
         return true;
     });
 
@@ -40,7 +38,7 @@ export function MapAvailabilityButton() {
         <button
             ref={buttonRef}
             type="button"
-            onClick={() => openMapAvailability(mapId, name)}
+            onClick={() => openMapAvailability(mapId)}
             title={`Availability report for this map (${keyHint('availability')})`}
             aria-keyshortcuts="A"
             className="pointer-events-auto flex items-center gap-1.5 rounded-full bg-surface/80 px-3 py-1.5 text-[11px] font-medium text-white/65 ring-1 ring-white/10 backdrop-blur-xl transition-colors hover:text-white/90"

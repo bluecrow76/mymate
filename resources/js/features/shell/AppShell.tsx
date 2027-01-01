@@ -31,7 +31,6 @@ import { SitesView } from '../sites/components/SitesView';
 import { TopologiesView } from '../topologies/components/TopologiesView';
 import { useMapRoute } from '../maps/lib/useMapRoute';
 import { ShortcutHelp } from '../topology/components/ShortcutHelp';
-import { MapAvailabilityView } from '../maps/components/MapAvailabilityView';
 
 /**
  * The NOC console shell: a full-width top bar over a row of [nav rail | active
@@ -77,7 +76,7 @@ export function AppShell() {
 
     // A bookmarked /outages (or the grant taken away meanwhile) lands on the map instead.
     useEffect(() => {
-        if ((view === 'outages' || view === 'mapAvailability' || view === 'availability') && me && !canViewOutages) setView('map');
+        if ((view === 'outages' || view === 'availability') && me && !canViewOutages) setView('map');
         if ((view === 'syslog' || view === 'topologies') && me?.restricted) setView('map');
     }, [view, me, canViewOutages]);
 
@@ -98,7 +97,6 @@ export function AppShell() {
             {view === 'smokeshow' && <SmokeshowView />}
             {view === 'tools' && <ToolsView />}
             {view === 'outages' && canViewOutages && <OutagesView />}
-            {view === 'mapAvailability' && canViewOutages && <MapAvailabilityView />}
             {view === 'availability' && canViewOutages && <AvailabilityView />}
             {view === 'syslog' && me && !me.restricted && <SyslogView />}
             {view === 'alerts' && <AlertsView />}

@@ -2299,7 +2299,7 @@ export function MapCanvas() {
                                               label: 'Availability report',
                                               icon: <ChartBar weight="light" className="h-4 w-4 text-emerald-300" />,
                                               shortcut: keyHint('availability'),
-                                              onSelect: () => openMapAvailability(activeMap.id, activeMap.name),
+                                              onSelect: () => openMapAvailability(activeMap.id),
                                           },
                                       ]
                                     : []),

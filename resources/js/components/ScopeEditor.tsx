@@ -3,7 +3,7 @@ import { CaretDown, CaretRight, X } from '@phosphor-icons/react';
 import { useDebounced, useDeviceList, useDevicesByIds } from '../features/devices/api/getDevices';
 import { useMaps } from '../features/maps/api/maps';
 import { useScopePreview } from '../features/alerts/api/scopePreview';
-import { useAvailabilityPreview } from '../features/availability/api/availability';
+import { useAvailabilityPreview, type PreviewWithin } from '../features/availability/api/availability';
 import { SCOPE_DEVICE_TYPES, toCombination } from '../lib/scope';
 import type { AlertScope, DeviceType, NetworkMap, ScopeRule } from '../types';
 
@@ -32,27 +32,27 @@ type Rule = Required<ScopeRule>;
 export function ScopeEditor({
     scope,
     onChange,
-    preview: previewFrom = true,
     heading = 'Applies to',
     hint = 'Leave everything empty for all devices',
+    preview: previewFrom = 'admin',
+    within,
 }: {
     scope: AlertScope;
     onChange: (s: AlertScope) => void;
-    // The "Matches N devices" line: true for the admin preview (every device), 'visible' for the
-    // Availability page's, which counts only the devices this viewer can see (any operator may
-    // use it), false to leave it out.
-    preview?: boolean | 'visible';
     heading?: string;
     hint?: string; // beside the heading
+    // Where the match count comes from: the admin preview (every device), the Availability page's,
+    // which counts only the devices this viewer can see (any operator may use it), or none.
+    preview?: 'admin' | 'visible' | false;
+    within?: PreviewWithin; // with 'visible': only the devices at this place
 }) {
     const { data: maps } = useMaps();
     const full = toCombination(scope);
     const hasExclusions = full.exclude.device_types.length + full.exclude.map_ids.length + full.exclude.device_ids.length > 0;
     const [showExclude, setShowExclude] = useState(hasExclusions);
-    const showPreview = previewFrom !== false;
-    const { data: adminPreview } = useScopePreview(full, previewFrom === true);
-    const { data: visiblePreview } = useAvailabilityPreview(full, previewFrom === 'visible');
-    const preview = previewFrom === 'visible' ? visiblePreview : adminPreview;
+    const { data: adminPreview } = useScopePreview(full, previewFrom === 'admin');
+    const { data: visiblePreview } = useAvailabilityPreview(full, previewFrom === 'visible', within);
+    const preview = previewFrom === 'admin' ? adminPreview : visiblePreview;
 
     const setSide = (side: 'include' | 'exclude', patch: Partial<Rule>) => onChange({ ...full, [side]: { ...full[side], ...patch } });
 
@@ -85,7 +85,7 @@ export function ScopeEditor({
                 )}
             </div>
 
-            {showPreview && <PreviewLine preview={preview} />}
+            {previewFrom && <PreviewLine preview={preview} />}
         </div>
     );
 }
