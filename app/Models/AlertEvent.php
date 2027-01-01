@@ -24,7 +24,7 @@ class AlertEvent extends Model
 {
     public const SCOPE_LIVE = 'live';
 
-    protected $fillable = ['alert_policy_id', 'dedupe_key', 'status', 'message', 'evidence', 'cause', 'root_event_id', 'shadow', 'delivered', 'breach_started_at', 'fired_at', 'recovery_started_at', 'resolved_at', 'acknowledged_at', 'acknowledged_by', 'alert_suppression_id', 'released_at', 'dependents', 'recovery_waiting', 'recovery_updated_at', 'still_down'];
+    protected $fillable = ['alert_policy_id', 'dedupe_key', 'status', 'message', 'evidence', 'cause', 'root_event_id', 'shadow', 'delivered', 'breach_started_at', 'fired_at', 'recovery_started_at', 'resolved_at', 'acknowledged_at', 'acknowledged_by', 'alert_suppression_id', 'released_at', 'dependents', 'recovery_waiting', 'recovery_updated_at', 'still_down', 'counted_by_event_id', 'sent_with'];
 
     protected $casts = [
         'delivered' => 'boolean',
@@ -41,6 +41,8 @@ class AlertEvent extends Model
         'recovery_waiting' => 'array',
         'recovery_updated_at' => 'datetime',
         'still_down' => 'boolean',
+        'counted_by_event_id' => 'integer',
+        'sent_with' => 'array',
     ];
 
     /**
@@ -124,6 +126,23 @@ class AlertEvent extends Model
     public function grouped(): HasMany
     {
         return $this->hasMany(self::class, 'root_event_id');
+    }
+
+    /** The earlier alert whose DOWN already counted this device: the one the outage began with. */
+    public function countedBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'counted_by_event_id');
+    }
+
+    /** The alerts in the same STILL DOWN message as this one, itself included. */
+    public function together(): Builder
+    {
+        if ($this->sent_with === null) {
+            return self::query()->whereKey($this->id);
+        }
+
+        return self::query()->where('alert_policy_id', $this->alert_policy_id)->where('fired_at', $this->fired_at)
+            ->whereIn('dedupe_key', array_map(fn (int $id) => "device:{$id}", $this->sent_with));
     }
 
     public function policy(): BelongsTo
