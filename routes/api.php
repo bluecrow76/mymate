@@ -18,6 +18,7 @@ use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\DeviceHealthController;
 use App\Http\Controllers\Api\DeviceHistoryController;
 use App\Http\Controllers\Api\DeviceIconController;
+use App\Http\Controllers\Api\DeviceTracerouteController;
 use App\Http\Controllers\Api\DiscoverDeviceController;
 use App\Http\Controllers\Api\DiscoveryCandidateController;
 use App\Http\Controllers\Api\FactoryResetController;
@@ -57,6 +58,7 @@ use App\Http\Controllers\Api\SystemStatusController;
 use App\Http\Controllers\Api\Tools\LookingGlassController;
 use App\Http\Controllers\Api\Tools\ToolsController;
 use App\Http\Controllers\Api\TraceController;
+use App\Http\Controllers\Api\TracerouteSettingController;
 use App\Http\Controllers\Api\UpdateCheckController;
 use App\Http\Controllers\Api\UserController;
 use App\Http\Controllers\Api\UserGroupController;
@@ -277,6 +279,11 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
     // is locked to the device's own IP, so there's nothing here for an operator to break.
     // Throttled like the other operator actions (probes.test) so it can't be looped to flood
     // the trace queue / Redis with runs.
+    Route::get('devices/{device}/traceroutes', [DeviceTracerouteController::class, 'index'])->name('devices.traceroutes.index');
+    Route::get('devices/{device}/traceroutes/{run}', [DeviceTracerouteController::class, 'show'])
+        ->whereNumber('run')->name('devices.traceroutes.show');
+    Route::post('devices/{device}/traceroutes', [DeviceTracerouteController::class, 'store'])
+        ->middleware('throttle:20,1')->name('devices.traceroutes.start');
     Route::post('devices/{device}/trace', [TraceController::class, 'start'])
         ->middleware('throttle:20,1')->name('devices.trace.start');
     Route::get('devices/{device}/trace/{runId}', [TraceController::class, 'show'])
@@ -485,6 +492,11 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
         Route::put('settings/cmr', [CmrSettingController::class, 'update'])->name('settings.cmr.update');
         Route::post('settings/cmr/test', [CmrSettingController::class, 'test'])
             ->middleware('throttle:6,1')->name('settings.cmr.test');
+    });
+    // Stored traceroutes: on/off, how often, how long they're kept. Admin-only, reads included.
+    Route::middleware('admin')->group(function (): void {
+        Route::get('settings/traceroutes', [TracerouteSettingController::class, 'show'])->name('settings.traceroutes.show');
+        Route::put('settings/traceroutes', [TracerouteSettingController::class, 'update'])->name('settings.traceroutes.update');
     });
     // AS lookups: on/off, local list or remote service, and the list itself. Admin-only, reads included.
     Route::middleware('admin')->group(function (): void {

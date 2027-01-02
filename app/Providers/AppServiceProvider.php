@@ -10,6 +10,8 @@ use App\Services\RouterOs\EvilFreelancerRouterOsClient;
 use App\Services\RouterOs\RouterOsClient;
 use App\Services\Snmp\PhpSnmpClient;
 use App\Services\Snmp\SnmpClient;
+use App\Services\Trace\MtrTracer;
+use App\Services\Trace\Tracer;
 use App\Services\Upgrade\DeviceRebootWaiter;
 use App\Services\Upgrade\PollingRebootWaiter;
 use Illuminate\Contracts\Foundation\Application;
@@ -39,6 +41,12 @@ class AppServiceProvider extends ServiceProvider
             periodMs: (int) config('mymate.ping.period_ms', 300),
             source: (string) config('mymate.ping.source', '') ?: null,
             intervalMs: config('mymate.ping.interval_ms') !== null ? (int) config('mymate.ping.interval_ms') : null,
+        ));
+
+        $this->app->bind(Tracer::class, fn () => new MtrTracer(
+            rounds: (int) config('mymate.traceroutes.rounds', 10),
+            timeout: (int) config('mymate.traceroutes.timeout', 90),
+            defaultSource: (string) config('mymate.ping.source', '') ?: null,
         ));
 
         $this->app->bind(SnmpClient::class, fn () => new PhpSnmpClient(

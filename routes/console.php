@@ -49,6 +49,11 @@ Schedule::command('mymate:links:suggest-hosts')->everyTenMinutes()->name('host-l
 // Sweep cached RouterOS upgrade packages past the retention window (default 90 days).
 Schedule::command('mymate:routeros:prune-packages')->daily()->name('routeros-package-prune')->withoutOverlapping();
 
+// Stored traceroutes (off unless turned on in Settings > Engine): queue the ones that are due, and
+// the ones around connection health alerts. Old ones go once a day.
+Schedule::command('mymate:traceroutes')->everyMinute()->name('traceroutes')->withoutOverlapping(5);
+Schedule::command('mymate:traceroutes --prune')->dailyAt('03:40')->name('traceroutes-prune')->withoutOverlapping();
+
 // Local AS list: queue a download when one is due (weekly or monthly, set in Settings; nothing
 // unless AS lookups are on). Hourly so a failed download is tried again; off the hour, so installs
 // don't all ask at once.

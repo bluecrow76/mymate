@@ -321,6 +321,21 @@ return [
             'nice' => 0,
         ],
 
+        // Stored traceroutes: their own queue, so a round of them never makes a live trace wait.
+        'supervisor-traceroute' => [
+            'connection' => 'redis-long',
+            'queue' => ['traceroute'],
+            'balance' => 'auto',
+            'autoScalingStrategy' => 'time',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 300,
+            'nice' => 0,
+        ],
+
         // SSH command runs: dedicated capacity and a lease longer than the 240-second worker
         // ceiling, so a slow router command cannot be reclaimed and executed twice.
         'supervisor-command' => [
@@ -365,6 +380,7 @@ return [
             'supervisor-upgrade' => ['maxProcesses' => 4],
             'supervisor-backup' => ['maxProcesses' => 3],
             'supervisor-trace' => ['maxProcesses' => 3],
+            'supervisor-traceroute' => ['maxProcesses' => (int) env('MYMATE_TRACEROUTE_PROCESSES', 1)],
             'supervisor-command' => ['maxProcesses' => 8],
             'supervisor-import' => ['maxProcesses' => 1],
             'supervisor-agent' => ['maxProcesses' => 1],
@@ -377,6 +393,7 @@ return [
             'supervisor-upgrade' => ['maxProcesses' => 1],
             'supervisor-backup' => ['maxProcesses' => 1],
             'supervisor-trace' => ['maxProcesses' => 1],
+            'supervisor-traceroute' => ['maxProcesses' => 1],
             'supervisor-command' => ['maxProcesses' => 2],
             'supervisor-import' => ['maxProcesses' => 1],
             'supervisor-agent' => ['maxProcesses' => 1],

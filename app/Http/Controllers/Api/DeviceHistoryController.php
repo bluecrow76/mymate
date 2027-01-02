@@ -8,11 +8,13 @@ use App\Actions\History\GetPortBilling;
 use App\Actions\History\HistoryCatalog;
 use App\Actions\History\HistoryFamilies;
 use App\Actions\History\HistoryTiers;
+use App\Actions\Traceroutes\DeviceTraceroutes;
 use App\Http\Controllers\Controller;
 use App\Models\AlertEvent;
 use App\Models\Device;
 use App\Models\Map;
 use App\Models\User;
+use App\Support\TracerouteSettings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -157,6 +159,8 @@ class DeviceHistoryController extends Controller
             'maps' => $maps->map(fn ($m) => ['id' => $m->id, 'name' => $m->name])->values(),
             'agent' => $device->agent ? ['id' => $device->agent->id, 'name' => $device->agent->name, 'status' => $device->agent->status] : null,
             'interfaces' => $device->interfaces()->count(),
+            // Whether the page has a Traceroutes tab: when they're on, or there's something to look back at.
+            'traceroutes' => app(TracerouteSettings::class)->enabled() || DeviceTraceroutes::hasHistory($device),
             'open_alerts' => $alerts->map(fn ($a) => [
                 'id' => $a->id,
                 'status' => $a->status,

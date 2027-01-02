@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bell, ChartLine, Eye, EyeSlash, Plus, PencilSimple, Trash, PaperPlaneTilt, Wrench } from '@phosphor-icons/react';
+import { Bell, ChartLine, Eye, EyeSlash, Path, Plus, PencilSimple, Trash, PaperPlaneTilt, Wrench } from '@phosphor-icons/react';
 import { ConfirmDialog } from '../../../components/Dialog';
 import { ScopeEditor } from '../../../components/ScopeEditor';
 import { ScopeChips } from '../../../components/ScopeChips';
@@ -1014,6 +1014,22 @@ function GraphsToggle({ event, open, onToggle }: { event: AlertEvent; open: bool
     );
 }
 
+/** To the traceroute taken around the alert, beside the last healthy one. */
+function TraceLink({ event }: { event: AlertEvent }) {
+    const { device_id: device, trace_run_id: run } = event;
+    if (!device || !run) return null;
+    return (
+        <button
+            onClick={() => openDevicePage(device, null, new URLSearchParams({ tab: 'traceroutes', run: String(run) }))}
+            title="See the traceroute"
+            aria-label="See the traceroute"
+            className="shrink-0 rounded-md p-0.5 text-white/40 transition-colors hover:bg-white/5 hover:text-white/80"
+        >
+            <Path weight="bold" className="h-3.5 w-3.5" />
+        </button>
+    );
+}
+
 /** What the policies on trial would have sent, so they can be judged before they go live. */
 function TrialEvents({ events }: { events: AlertEvent[] | undefined }) {
     const [openGraphs, toggleGraphs] = useOpenGraphs();
@@ -1039,6 +1055,7 @@ function TrialEvents({ events }: { events: AlertEvent[] | undefined }) {
                                     </span>
                                 </span>
                                 <GraphsToggle event={e} open={openGraphs.has(e.id)} onToggle={() => toggleGraphs(e.id)} />
+                                <TraceLink event={e} />
                                 <span className="shrink-0 text-white/35">{relativeTime(e.fired_at)}</span>
                             </div>
                             {openGraphs.has(e.id) && <AlertGraphs event={e} />}
@@ -1165,6 +1182,7 @@ export function AlertsView() {
                                             </button>
                                         ) : null}
                                         <GraphsToggle event={e} open={openGraphs.has(e.id)} onToggle={() => toggleGraphs(e.id)} />
+                                        <TraceLink event={e} />
                                         <span className="shrink-0 text-white/35">{relativeTime(e.fired_at)}</span>
                                     </div>
                                     {openGraphs.has(e.id) && <AlertGraphs event={e} />}

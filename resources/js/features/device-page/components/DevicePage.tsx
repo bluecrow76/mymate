@@ -14,13 +14,14 @@ import { GraphsTab } from './GraphsTab';
 import { PortsTab } from './PortsTab';
 import { PortPage } from './PortPage';
 import { EventsTab } from './EventsTab';
+import { TraceroutesTab } from './TraceroutesTab';
 import { SyslogList } from '../../syslog/components/SyslogList';
 import { DeviceSyslogSetup } from '../../syslog/components/DeviceSyslogSetup';
 import { ConfigTab } from './ConfigTab';
 import { actionBtn } from './ui';
 import type { DeviceStatus } from '../../../types';
 
-type Tab = 'overview' | 'graphs' | 'ports' | 'events' | 'syslog' | 'config';
+type Tab = 'overview' | 'graphs' | 'ports' | 'traceroutes' | 'events' | 'syslog' | 'config';
 
 const statusBadge: Record<DeviceStatus, { label: string; cls: string }> = {
     up: { label: 'Operational', cls: 'bg-emerald-500/15 text-emerald-300 ring-emerald-400/25' },
@@ -58,6 +59,7 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
         { id: 'overview', label: 'Overview' },
         { id: 'graphs', label: 'Graphs' },
         { id: 'ports', label: 'Ports' },
+        ...(summary?.traceroutes ? [{ id: 'traceroutes' as Tab, label: 'Traceroutes' }] : []),
         { id: 'events', label: 'Events' },
         // Syslog and Config aren't open to a restricted operator (the API refuses both).
         ...(restricted ? [] : [{ id: 'syslog' as Tab, label: 'Syslog' }, { id: 'config' as Tab, label: 'Config' }]),
@@ -148,7 +150,7 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
                                         else q.set('tab', t.id);
                                         navigateTo(`/devices/${deviceId}${q.toString() ? `?${q}` : ''}`);
                                     } else {
-                                        setQuery({ tab: t.id === 'overview' ? null : t.id }, { push: true });
+                                        setQuery({ tab: t.id === 'overview' ? null : t.id, run: null }, { push: true });
                                     }
                                 }}
                                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors duration-200 ease-fluid ${
@@ -169,6 +171,8 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
                     <GraphsTab device={device} params={params} />
                 ) : tab === 'ports' ? (
                     <PortsTab device={device} params={params} />
+                ) : tab === 'traceroutes' ? (
+                    <TraceroutesTab device={device} params={params} />
                 ) : tab === 'events' ? (
                     <EventsTab device={device} />
                 ) : tab === 'syslog' ? (

@@ -385,6 +385,34 @@ paths:
                   ssh_port: { type: integer }
                   ssh_enabled: { type: boolean }
         "422": { $ref: "#/components/responses/ValidationError" }
+  /devices/{device}/traceroutes:
+    parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
+    get:
+      tags: [Devices]
+      summary: Stored traceroutes of a device
+      description: >-
+        How the route stands (`summary.state` is `stable`, `changed`, `slower`, `alternating` or `unreached`), the
+        latest trace lined up with the last healthy one, every route seen within the keep time with its figures, and
+        the last 50 traces kept in full. Hops are only named after devices the operator can see.
+      responses:
+        "200": { description: The stored traceroutes. }
+    post:
+      tags: [Devices]
+      summary: Trace a device now and store the result
+      description: Any operator. Traces to the device's own mgmt IP. Rate limited (20/min). Poll the GET until `running` is false.
+      responses:
+        "202": { description: "Started, with the same data as the GET." }
+        "422": { description: "The device has no management IP, or is polled by an agent." }
+  /devices/{device}/traceroutes/{run}:
+    parameters:
+      - $ref: "#/components/parameters/DeviceId"
+      - { name: run, in: path, required: true, schema: { type: integer } }
+    get:
+      tags: [Devices]
+      summary: One stored trace, lined up with the healthy one before it
+      responses:
+        "200": { description: The comparison. }
+        "404": { description: "Not stored (any more), or not of this device." }
   /devices/{device}/trace:
     parameters: [ { $ref: "#/components/parameters/DeviceId" } ]
     post:
@@ -2843,6 +2871,32 @@ paths:
       responses:
         "200": { description: Whether it answered, with the settings and status. }
         "422": { description: Remote lookups are off. }
+  /settings/traceroutes:
+    get:
+      tags: [Settings]
+      summary: Get the stored traceroute settings and figures
+      description: Admin only.
+      responses:
+        "200": { description: Settings and figures. }
+    put:
+      tags: [Settings]
+      summary: Update the stored traceroute settings
+      description: Admin only. Another interval spreads the next traces over it again.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, interval_minutes, healthy_days, alert_days]
+              properties:
+                enabled: { type: boolean }
+                interval_minutes: { type: integer, enum: [60, 180, 360, 720, 1440, 0], description: 0 = only around alerts. }
+                healthy_days: { type: integer, enum: [30, 90, 180, 365, 730, 0], description: 0 = forever. }
+                alert_days: { type: integer, enum: [90, 180, 400, 730, 0], description: 0 = forever. }
+      responses:
+        "200": { description: Settings and figures. }
+        "422": { description: Validation failed. }
   /settings/backup-schedule:
     get:
       tags: [Settings]
@@ -3730,6 +3784,7 @@ components:
           nullable: true
           additionalProperties: true
           description: "The figures behind the alert (connection health: the window and usual latency/loss, drops, WAN port traffic with its interface_id and device_id)."
+        trace_run_id: { type: integer, nullable: true, description: "The last stored traceroute taken while the problem was there (list only)." }
         root_event_id: { type: integer, nullable: true, description: "The upstream alert this one is grouped under." }
         shadow: { type: boolean, description: "Recorded by a policy on trial; never delivered." }
         delivered: { type: boolean }

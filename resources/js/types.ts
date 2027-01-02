@@ -773,6 +773,7 @@ export interface AlertEvent {
     message: string;
     cause: string | null; // e.g. provider, saturated, path_change, flapping, port_speed, failover
     evidence: Record<string, unknown> | null; // the numbers behind the alert, for its graphs
+    trace_run_id?: number | null; // the last stored traceroute taken while the problem was there
     root_event_id: number | null; // the upstream alert this one is grouped under
     shadow: boolean; // recorded by a policy on trial, never delivered
     delivered: boolean;
