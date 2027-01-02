@@ -725,6 +725,23 @@ return [
         'port' => (int) env('CMR_PORT', 54321),
     ],
 
+    // AS lookups (Settings > Engine): who announces a public address. Off until an admin turns them
+    // on; the choices themselves live in Settings.
+    'as_lookup' => [
+        // Where the local list is downloaded from unless Settings says otherwise (IPtoASN, public
+        // domain, about 11 MB).
+        'source_url' => env('MYMATE_AS_LIST_URL', 'https://iptoasn.com/data/ip2asn-combined.tsv.gz'),
+        'download_timeout' => (int) env('MYMATE_AS_LIST_TIMEOUT', 300),
+        // Whole-update ceiling (s), download and load together.
+        'job_timeout' => 900,
+        'max_download_mb' => 200,
+        'max_unpacked_mb' => 1024,
+        // A list with fewer ranges than this is taken for a broken file. The full one has ~585,000.
+        'min_ranges' => (int) env('MYMATE_AS_LIST_MIN_RANGES', 100000),
+        // Days a remote answer is kept before the address is asked about again.
+        'answer_days' => 30,
+    ],
+
     // MikroTik "The Dude" import (FR-Dude). The importer shells out to the
     // reverse-engineering script, then upserts the CSVs.
     'import' => [

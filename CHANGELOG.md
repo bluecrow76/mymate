@@ -14,6 +14,13 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- AS/ASN lookups (Settings → Engine): My Mate can work out which provider announces a public
+  address. Off by default, and while it's off nothing is downloaded or sent. **Local** keeps the
+  IPtoASN list in My Mate's own database (about 60 MB, IPv4 and IPv6), downloaded every month or
+  week or uploaded as a file, so looking an address up sends nothing out. A new list is checked before
+  it replaces the old one, and the card warns when the list gets older than you choose. **Remote**
+  asks bgp.tools instead and keeps its answers for a month. Nothing in My Mate uses the lookups yet;
+  they're there for features to come. The manual BGP lookup on the Tools page is unchanged.
 - Alert policies, maintenance windows and custom sensors can target sites. Pick any sites in
   "Applies to" or "Except", beside the device types and maps: a device matches when it's at one of
   the sites or on one of the maps, and devices added to a site later are covered by themselves.

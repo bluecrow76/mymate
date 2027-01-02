@@ -4338,6 +4338,65 @@ paths:
                 type: object
                 properties: { ok: { type: boolean } }
         "422": { description: Not configured. }
+  /settings/as-lookup:
+    get:
+      tags: [Settings]
+      summary: Get the AS lookup settings, list figures and status
+      description: Admin only.
+      responses:
+        "200": { description: Settings and status. }
+    put:
+      tags: [Settings]
+      summary: Update the AS lookup settings
+      description: Admin only. Turning local lookups on without a list starts the first download.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled, type, auto_update, interval, warn_months, source_url]
+              properties:
+                enabled: { type: boolean }
+                type: { type: string, enum: [local, remote] }
+                auto_update: { type: boolean }
+                interval: { type: string, enum: [week, month] }
+                warn_months: { type: integer, enum: [1, 3, 6, 9, 12, 0], description: 0 = never warn. }
+                source_url: { type: string, format: uri }
+      responses:
+        "200": { description: Settings and status. }
+        "422": { description: Validation failed. }
+  /settings/as-lookup/list:
+    post:
+      tags: [Settings]
+      summary: Update the local AS list now
+      description: Admin only. Rate limited (10/min). Downloads the list, or loads the uploaded file when there is one.
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary, description: An AS list in the IPtoASN format, plain or gzipped. }
+      responses:
+        "202": { description: Update queued. }
+        "409": { description: An update is already under way. }
+    delete:
+      tags: [Settings]
+      summary: Remove the local AS list
+      description: Admin only. Refused while automatic downloads are on.
+      responses:
+        "200": { description: Settings and status. }
+        "409": { description: An update is under way. }
+        "422": { description: Automatic downloads are on. }
+  /settings/as-lookup/test:
+    post:
+      tags: [Settings]
+      summary: Check that the remote AS lookup service answers
+      description: Admin only. Rate limited (6/min).
+      responses:
+        "200": { description: Whether it answered, with the settings and status. }
+        "422": { description: Remote lookups are off. }
   /settings/backup-schedule:
     get:
       tags: [Settings]

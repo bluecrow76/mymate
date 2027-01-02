@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\AlertTemplateController;
 use App\Http\Controllers\Api\AlertSuppressionController;
 use App\Http\Controllers\Api\AlertTransportController;
 use App\Http\Controllers\Api\ApiTokenController;
+use App\Http\Controllers\Api\AsLookupSettingController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AvailabilityController;
 use App\Http\Controllers\Api\BackupSettingController;
@@ -544,6 +545,16 @@ Route::middleware(['auth:sanctum', EnsureAccountActive::class, EnsurePasskeyVeri
         Route::put('settings/cmr', [CmrSettingController::class, 'update'])->name('settings.cmr.update');
         Route::post('settings/cmr/test', [CmrSettingController::class, 'test'])
             ->middleware('throttle:6,1')->name('settings.cmr.test');
+    });
+    // AS lookups: on/off, local list or remote service, and the list itself. Admin-only, reads included.
+    Route::middleware('admin')->group(function (): void {
+        Route::get('settings/as-lookup', [AsLookupSettingController::class, 'show'])->name('settings.as-lookup.show');
+        Route::put('settings/as-lookup', [AsLookupSettingController::class, 'update'])->name('settings.as-lookup.update');
+        Route::post('settings/as-lookup/list', [AsLookupSettingController::class, 'updateList'])
+            ->middleware('throttle:10,1')->name('settings.as-lookup.list.update');
+        Route::delete('settings/as-lookup/list', [AsLookupSettingController::class, 'removeList'])->name('settings.as-lookup.list.remove');
+        Route::post('settings/as-lookup/test', [AsLookupSettingController::class, 'test'])
+            ->middleware('throttle:6,1')->name('settings.as-lookup.test');
     });
     Route::apiResource('credentials', CredentialController::class)->only(['index', 'store', 'update', 'destroy']);
 
