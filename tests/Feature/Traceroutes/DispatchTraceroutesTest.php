@@ -54,17 +54,21 @@ class DispatchTraceroutesTest extends TestCase
         $this->assertSame(0, TraceTarget::query()->count());
     }
 
-    public function test_it_picks_routers_and_public_internet_devices(): void
+    public function test_it_picks_routers_and_anything_with_a_public_address(): void
     {
         $this->on();
         $yes = [
             $this->device(['name' => 'vpn-router', 'mgmt_ip' => '10.1.0.1']),
             $this->device(['name' => 'net', 'mgmt_ip' => '8.8.8.8', 'device_type' => DeviceType::Internet]),
+            $this->device(['name' => 'site-wan', 'mgmt_ip' => '1.1.1.1', 'device_type' => DeviceType::Unknown]),
+            $this->device(['name' => 'server', 'mgmt_ip' => '9.9.9.9', 'device_type' => DeviceType::Server]),
+            $this->device(['name' => 'v6', 'mgmt_ip' => '2606:4700:4700::1111', 'device_type' => DeviceType::Server]),
         ];
         $this->device(['name' => 'net-private', 'mgmt_ip' => '10.1.0.2', 'device_type' => DeviceType::Internet]);
         $this->device(['name' => 'switch', 'mgmt_ip' => '10.1.0.3', 'device_type' => DeviceType::Switch]);
         $this->device(['name' => 'paused', 'mgmt_ip' => '10.1.0.4', 'monitored' => false]);
         $this->device(['name' => 'static', 'mgmt_ip' => null]);
+        $this->device(['name' => 'paused-public', 'mgmt_ip' => '8.8.4.4', 'device_type' => DeviceType::Server, 'monitored' => false]);
         $this->device(['name' => 'remote', 'mgmt_ip' => '10.1.0.5', 'agent_id' => Agent::factory()->create()->id]);
 
         $this->pass();

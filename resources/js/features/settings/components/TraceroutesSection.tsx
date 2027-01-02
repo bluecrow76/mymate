@@ -44,7 +44,7 @@ function status(v: TracerouteView): { on: boolean; title: string; text: string }
     if (!v.enabled) {
         return { on: false, title: 'Off', text: v.figures.last_run_at ? 'No new traces are taken. The stored ones can still be viewed.' : 'No traces are taken.' };
     }
-    if (n === 0) return { on: false, title: 'On, but there’s nothing to trace', text: 'There are no routers, or Internet / Upstream devices with a public address.' };
+    if (n === 0) return { on: false, title: 'On, but there’s nothing to trace', text: 'There are no routers, or devices with a public address.' };
     return {
         on: true,
         title: `Tracing ${n.toLocaleString()} ${n === 1 ? 'device' : 'devices'}`,
@@ -126,7 +126,7 @@ export function TraceroutesSection() {
                 <div>
                     <Choice name="How often while healthy" value={form.interval_minutes} options={INTERVALS} onChange={(x) => set('interval_minutes', x)} />
                     <p className="mt-2 text-xs leading-relaxed text-white/50">
-                        Traces routers, and Internet / Upstream devices with a public address. When one slows down, it’s also traced at the start, while the alert is open and after it recovers.
+                        Traces routers, and any device with a public address. When one slows down, it’s also traced at the start, while the alert is open and after it recovers.
                         The alerts come from a connection health policy.
                     </p>
                 </div>

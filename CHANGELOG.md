@@ -15,7 +15,7 @@ of commit subjects.
 
 ### Added
 - Stored traceroutes (Settings → Engine, off by default): My Mate records the route to every router,
-  and every Internet / Upstream device with a public address, four times a day unless you choose
+  and every device with a public address, four times a day unless you choose
   otherwise. When a connection health alert starts it traces the device right away, again while the
   alert is open, and after it recovers. The device page's new Traceroutes tab puts the latest route
   beside the last healthy one with the changed hops marked, and lists every route seen with its
