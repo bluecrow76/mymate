@@ -11,8 +11,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Keep the list of what the server traces in step with the devices: every router, whatever its
- * address, and every internet / upstream device with a public one. Paused devices and the ones an
- * agent polls are left out (the server may not even reach those). A device that gets another
+ * address, and every other device with a public one, whatever its type. Paused devices and the ones
+ * an agent polls are left out (the server may not even reach those). A device that gets another
  * address starts a new target; the old one keeps its history.
  */
 class SyncTraceTargets
@@ -24,7 +24,6 @@ class SyncTraceTargets
     {
         $source = TraceSource::server();
         $wanted = Device::withoutGlobalScope('visibility')->pollable()->inPollScope(null)
-            ->whereIn('device_type', [DeviceType::Router, DeviceType::Internet])
             ->get(['id', 'mgmt_ip', 'device_type'])
             ->filter(static fn (Device $d): bool => self::traced($d))
             ->pluck('mgmt_ip', 'id')->all();
@@ -50,18 +49,14 @@ class SyncTraceTargets
         }
     }
 
-    /** Whether a device is of a kind that's traced automatically. */
+    /** Whether a device is traced automatically: any router, or anything with a public address. */
     public static function traced(Device $device): bool
     {
         if (filter_var($device->mgmt_ip, FILTER_VALIDATE_IP) === false) {
             return false;
         }
 
-        return match ($device->device_type) {
-            DeviceType::Router => true,
-            DeviceType::Internet => AsLookup::isPublic($device->mgmt_ip),
-            default => false,
-        };
+        return $device->device_type === DeviceType::Router || AsLookup::isPublic($device->mgmt_ip);
     }
 
     public static function same(string $a, string $b): bool

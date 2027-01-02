@@ -103,7 +103,7 @@ function summaryBanner(d: DeviceTraceroutes): { tone: Tone; title: string; text:
             return {
                 tone: 'off',
                 title: 'Not traced',
-                text: d.paused ? 'This device is paused.' : 'Automatic traces cover routers, and Internet / Upstream devices with a public address.',
+                text: d.paused ? 'This device is paused.' : 'Automatic traces cover routers, and any device with a public address.',
             };
         }
         return { tone: 'off', title: 'No traces yet', text: d.next_run_at ? `The first one is due by ${when(d.next_run_at)}.` : 'The first one is on its way.' };
