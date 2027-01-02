@@ -2,6 +2,7 @@
 
 namespace App\Services\Tools;
 
+use Closure;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -35,6 +36,69 @@ class BgpToolsClient
         });
     }
 
+    /** @var (Closure(string): ?string)|null stands in for the connection in tests */
+    private static ?Closure $transport = null;
+
+    public static function fakeTransport(?Closure $transport): void
+    {
+        self::$transport = $transport;
+    }
+
+    /**
+     * Look up many addresses over one connection (their bulk mode, for automatic lookups). Keyed by
+     * the address as asked; a null `asn` means nobody announces it. An address they say nothing
+     * about is left out. Null when there was no usable answer at all. Not cached here.
+     *
+     * @param  list<string>  $ips
+     * @return array<string, array{asn: ?int, prefix: ?string, name: ?string, country: ?string}>|null
+     */
+    public function bulk(array $ips): ?array
+    {
+        $asked = [];
+        foreach ($ips as $ip) {
+            if (filter_var($ip, FILTER_VALIDATE_IP) !== false) {
+                $asked[inet_pton($ip)] = $ip;
+            }
+        }
+        if ($asked === []) {
+            return [];
+        }
+
+        $raw = $this->exchange("begin\r\n".implode("\r\n", $asked)."\r\nend\r\n");
+        $out = [];
+        foreach (preg_split('/\r?\n/', (string) $raw) as $line) {
+            $f = array_map('trim', explode('|', $line));
+            $key = count($f) >= 7 ? @inet_pton($f[1]) : false;
+            if ($key === false || ! isset($asked[$key]) || ! ctype_digit($f[0])) {
+                continue;
+            }
+            $found = (int) $f[0] > 0;
+            $out[$asked[$key]] = [
+                'asn' => $found ? (int) $f[0] : null,
+                'prefix' => $found && self::covers($f[2], $key) ? $f[2] : null,
+                'name' => $found && $f[6] !== '' ? mb_substr(mb_scrub($f[6], 'UTF-8'), 0, 255) : null,
+                'country' => $found && preg_match('/^[A-Z]{2}$/', $f[3]) ? $f[3] : null,
+            ];
+        }
+
+        return $out === [] ? null : $out;
+    }
+
+    /** Whether $prefix is a well-formed network that holds the (packed) address. */
+    private static function covers(string $prefix, string $packed): bool
+    {
+        [$net, $len] = explode('/', $prefix, 2) + [1 => ''];
+        $base = filter_var($net, FILTER_VALIDATE_IP) !== false ? inet_pton($net) : '';
+        if (strlen($base) !== strlen($packed) || ! ctype_digit($len) || (int) $len > strlen($packed) * 8 || (int) $len === 0) {
+            return false;
+        }
+        $len = (int) $len;
+        $mask = str_repeat("\xff", intdiv($len, 8)).($len % 8 ? chr(0xFF << (8 - $len % 8) & 0xFF) : '');
+        $mask = str_pad($mask, strlen($packed), "\0");
+
+        return ($packed & $mask) === $base;
+    }
+
     /** Normalise user input to what bgp.tools expects: a bare IP, or "as<number>" for an ASN. */
     private static function normalise(string $input): ?string
     {
@@ -54,6 +118,16 @@ class BgpToolsClient
 
     private function whois(string $query): ?string
     {
+        // A leading space + "-v" asks their server for the verbose, column-headed answer.
+        return $this->exchange(" -v {$query}\r\n");
+    }
+
+    private function exchange(string $request): ?string
+    {
+        if (self::$transport !== null) {
+            return (self::$transport)($request);
+        }
+
         $host = (string) config('mymate.tools.bgp.host', 'bgp.tools');
         $port = (int) config('mymate.tools.bgp.port', 43);
         $timeout = (int) config('mymate.tools.bgp.timeout', 6);
@@ -65,8 +139,7 @@ class BgpToolsClient
 
         stream_set_timeout($sock, $timeout);
 
-        // A leading space + "-v" asks their server for the verbose, column-headed answer.
-        fwrite($sock, " -v {$query}\r\n");
+        fwrite($sock, $request);
 
         $out = '';
         while (! feof($sock)) {
