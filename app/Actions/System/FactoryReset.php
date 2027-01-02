@@ -73,6 +73,7 @@ class FactoryReset
         'sensors',
         'sites',
         'subnets',
+        'trace_routes',
     ];
 
     /**

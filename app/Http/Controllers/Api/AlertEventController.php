@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\TraceReason;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\AlertEventResource;
 use App\Models\AlertEvent;
@@ -24,6 +25,8 @@ class AlertEventController extends Controller
         return AlertEventResource::collection(
             $query->with(['policy:id,name,condition', 'acknowledgedBy:id,name'])
                 ->notHeld() // those are listed with their alert suppressed device
+                // The last trace taken while the problem was there, for the link to it.
+                ->withMax(['traceRuns as trace_run_id' => fn ($q) => $q->where('reason', '!=', TraceReason::Recovered->value)], 'id')
                 ->when(
                     $status === 'firing' || $status === 'resolved',
                     fn ($q) => $q->where('status', $status),

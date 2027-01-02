@@ -28,6 +28,9 @@ class MtrRawParser
      */
     private array $hops = [];
 
+    /** @var array<int, array<string, true>> every address that answered, per raw hop index */
+    private array $addresses = [];
+
     /** Count of `x 0 ...` lines - the number of rounds mtr has started firing probes for. */
     private int $roundsDone = 0;
 
@@ -89,6 +92,25 @@ class MtrRawParser
         return ['rounds_done' => $this->roundsDone, 'hops' => $hops];
     }
 
+    /**
+     * The finished trace as hops. Where several routers answered at one hop, the lowest address
+     * stands for it, so the same pair always reads the same way.
+     *
+     * @return list<TraceHop>
+     */
+    public function hops(): array
+    {
+        $out = [];
+        foreach ($this->snapshot()['hops'] as $idx => $h) {
+            $seen = $h['ip'] === null ? [] : array_keys($this->addresses[$idx] ?? [$h['ip'] => true]);
+            usort($seen, static fn (string $a, string $b): int => strcmp((string) inet_pton($a), (string) inet_pton($b)));
+            $address = in_array($this->target, $seen, true) ? $this->target : ($seen[0] ?? null);
+            $out[] = new TraceHop($address, $seen, $h['ptr'] !== $address ? $h['ptr'] : null, $h['avg_ms'], (float) $h['loss_pct']);
+        }
+
+        return $out;
+    }
+
     private function onSent(int $idx): void
     {
         $hop = &$this->hop($idx);
@@ -106,6 +128,7 @@ class MtrRawParser
         }
 
         $hop = &$this->hop($idx);
+        $this->addresses[$idx][$ip] = true;
         $hop['ip'] = $ip; // repeated 'h' lines for the same hop just re-confirm it - idempotent
     }
 

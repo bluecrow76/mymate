@@ -15,6 +15,7 @@ import { PortsTab } from './PortsTab';
 import { UnitsTab } from './UnitsTab';
 import { PortPage } from './PortPage';
 import { EventsTab } from './EventsTab';
+import { TraceroutesTab } from './TraceroutesTab';
 import { SyslogList } from '../../syslog/components/SyslogList';
 import { DeviceSyslogSetup } from '../../syslog/components/DeviceSyslogSetup';
 import { ConfigTab } from './ConfigTab';
@@ -25,7 +26,7 @@ import { pushToast } from '../../../lib/toast';
 import { useStopSuppressions } from '../../alerts/api/alertSuppressions';
 import type { Device, DeviceStatus } from '../../../types';
 
-type Tab = 'overview' | 'graphs' | 'ports' | 'units' | 'neighbors' | 'events' | 'syslog' | 'config';
+type Tab = 'overview' | 'graphs' | 'ports' | 'units' | 'neighbors' | 'traceroutes' | 'events' | 'syslog' | 'config';
 
 const PAUSED_BADGE = { label: 'Paused', cls: 'bg-slate-500/10 text-slate-200 ring-slate-300/25' };
 const statusBadge: Record<DeviceStatus, { label: string; cls: string }> = {
@@ -90,6 +91,7 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
         ...(device?.units_kind ? [{ id: 'units' as Tab, label: 'Units' }] : []),
         // Neighbour data names devices beyond a restricted operator's maps, so the API refuses it.
         ...(restricted ? [] : [{ id: 'neighbors' as Tab, label: 'Neighbors' }]),
+        ...(summary?.traceroutes ? [{ id: 'traceroutes' as Tab, label: 'Traceroutes' }] : []),
         { id: 'events', label: 'Events' },
         // Syslog and Config aren't open to a restricted operator (the API refuses both).
         ...(restricted ? [] : [{ id: 'syslog' as Tab, label: 'Syslog' }, { id: 'config' as Tab, label: 'Config' }]),
@@ -192,7 +194,7 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
                                         else q.set('tab', t.id);
                                         navigateTo(`/devices/${deviceId}${q.toString() ? `?${q}` : ''}`);
                                     } else {
-                                        setQuery({ tab: t.id === 'overview' ? null : t.id }, { push: true });
+                                        setQuery({ tab: t.id === 'overview' ? null : t.id, run: null }, { push: true });
                                     }
                                 }}
                                 className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition-colors duration-200 ease-fluid ${
@@ -217,6 +219,8 @@ function DevicePageBody({ deviceId, portId, params }: { deviceId: number; portId
                     <UnitsTab device={device} />
                 ) : tab === 'neighbors' ? (
                     <NeighborsTab device={device} />
+                ) : tab === 'traceroutes' ? (
+                    <TraceroutesTab device={device} params={params} />
                 ) : tab === 'events' ? (
                     <EventsTab device={device} />
                 ) : tab === 'syslog' ? (

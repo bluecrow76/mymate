@@ -7,6 +7,7 @@ import { useSettings, useUpdateSettings } from '../api/getSettings';
 import { useUpdateCheck } from '../api/updateCheck';
 import { useSystemStatus, type StatusLevel } from '../api/systemStatus';
 import { AsLookupSection } from './AsLookupSection';
+import { TraceroutesSection } from './TraceroutesSection';
 import { SensorsSection } from './SensorsSection';
 import { WallEmbedSection } from './WallEmbedSection';
 import { MapTilesSection } from './MapTilesSection';
@@ -2508,7 +2509,7 @@ interface Tab {
 const TABS: Tab[] = [
     { id: 'account', label: 'Account', icon: LockKey, render: () => <TwoCol><AccountSection /><PasskeysSection /><ApiKeysSection /></TwoCol> },
     { id: 'security', label: 'Security', icon: ShieldCheck, adminOnly: true, render: () => <TwoCol><SecuritySection /><SsoSection /><WallEmbedSection /></TwoCol> },
-    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <TwoCol><EngineSettings /><RetentionSection /><PollingLoadSection /><AsLookupSection /></TwoCol> },
+    { id: 'engine', label: 'Engine', icon: GearSix, adminOnly: true, render: () => <TwoCol><EngineSettings /><RetentionSection /><PollingLoadSection /><AsLookupSection /><TraceroutesSection /></TwoCol> },
     { id: 'mail', label: 'Mail', icon: Envelope, adminOnly: true, render: () => <MailServerSection /> },
     { id: 'backups', label: 'Backups', icon: FloppyDisk, adminOnly: true, render: () => <BackupEngineSection /> },
     { id: 'cmr', label: 'CMR', icon: PlugsConnected, adminOnly: true, render: () => <CmrControllerSection /> },

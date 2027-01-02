@@ -14,13 +14,24 @@ of commit subjects.
 ## [Unreleased]
 
 ### Added
+- Stored traceroutes (Settings → Engine, off by default): My Mate records the route to every router,
+  and every Internet / Upstream device with a public address, four times a day unless you choose
+  otherwise. When a connection health alert starts it traces the device right away, again while the
+  alert is open, and after it recovers. The device page's new Traceroutes tab puts the latest route
+  beside the last healthy one with the changed hops marked, and lists every route seen with its
+  lowest, average and highest times. A route that stays the same is stored once. Taking turns between
+  the same routes doesn't count as a change, and when a route does change the page says how many other
+  devices changed at the same time. Alerts link to their trace. Healthy routes are kept for 90 days and
+  alert traces for 400, both adjustable. Traces start from the My Mate server, so devices polled by an
+  agent aren't traced. **Restart Horizon after upgrading**: the traces have their own queue.
 - AS/ASN lookups (Settings → Engine): My Mate can work out which provider announces a public
   address. Off by default, and while it's off nothing is downloaded or sent. **Local** keeps the
   IPtoASN list in My Mate's own database (about 60 MB, IPv4 and IPv6), downloaded every month or
   week or uploaded as a file, so looking an address up sends nothing out. A new list is checked before
   it replaces the old one, and the card warns when the list gets older than you choose. **Remote**
-  asks bgp.tools instead and keeps its answers for a month. Nothing in My Mate uses the lookups yet;
-  they're there for features to come. The manual BGP lookup on the Tools page is unchanged.
+  asks bgp.tools instead and keeps its answers for a month. Stored traceroutes
+  use the lookups to name the provider behind each hop. The manual BGP lookup on the Tools page is
+  unchanged.
 - Alert policies, maintenance windows and custom sensors can target sites. Pick any sites in
   "Applies to" or "Except", beside the device types and maps: a device matches when it's at one of
   the sites or on one of the maps, and devices added to a site later are covered by themselves.

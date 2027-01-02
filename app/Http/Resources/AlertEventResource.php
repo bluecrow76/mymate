@@ -20,6 +20,7 @@ class AlertEventResource extends JsonResource
             'message' => $this->message,
             'cause' => $this->cause,
             'evidence' => $this->evidence,
+            'trace_run_id' => $this->whenHas('trace_run_id'),
             'root_event_id' => $this->root_event_id,
             'shadow' => (bool) $this->shadow,
             'delivered' => $this->delivered,

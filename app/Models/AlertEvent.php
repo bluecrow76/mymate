@@ -7,6 +7,7 @@ use App\Support\LiveBroadcast;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -120,6 +121,12 @@ class AlertEvent extends Model
     public function root(): BelongsTo
     {
         return $this->belongsTo(self::class, 'root_event_id');
+    }
+
+    /** The stored traceroutes taken around this alert. */
+    public function traceRuns(): BelongsToMany
+    {
+        return $this->belongsToMany(TraceRun::class, 'trace_run_alerts', 'alert_event_id', 'run_id');
     }
 
     /** Alerts grouped under this one. */

@@ -66,6 +66,16 @@ return [
         'mtr' => env('MYMATE_MTR_PATH'),
     ],
 
+    // Stored traceroutes (Settings > Engine): the route to routers and internet devices over time.
+    'traceroutes' => [
+        'rounds' => 10, // one a second
+        'timeout' => 90,
+        // Traces one job runs side by side. Each is an mtr process sending a few packets a second.
+        'batch' => (int) env('MYMATE_TRACEROUTE_BATCH', 10),
+        // A route not used for this many days counts as a change when it comes back.
+        'known_days' => 7,
+    ],
+
     // The Tools page (ping, trace, subnet sweep, port scan, subnet calc, bgp.tools lookup).
     // Every tool streams its output into Redis for the browser to poll, same as a live trace.
     'tools' => [

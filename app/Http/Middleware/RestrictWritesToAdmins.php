@@ -36,7 +36,7 @@ class RestrictWritesToAdmins
      * devices.live.watch only asks for the device's full port list on the live stream while
      * it's open.
      */
-    private const OPERATOR_ACTION_ROUTES = ['devices.trace.start', 'devices.trace.stop', 'devices.live.watch', 'tools.*'];
+    private const OPERATOR_ACTION_ROUTES = ['devices.trace.start', 'devices.trace.stop', 'devices.traceroutes.start', 'devices.live.watch', 'tools.*'];
 
     public function handle(Request $request, Closure $next): Response
     {

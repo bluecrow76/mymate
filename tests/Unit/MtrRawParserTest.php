@@ -131,4 +131,19 @@ class MtrRawParserTest extends TestCase
 
         return $parser->snapshot();
     }
+
+    public function test_hops_keep_every_address_that_answered(): void
+    {
+        $parser = new MtrRawParser('203.0.113.9');
+        foreach (['x 0 1', 'h 0 10.0.0.1', 'p 0 1000 1', 'x 1 2', 'x 2 3', 'h 2 198.51.100.9', 'p 2 5000 3', 'x 2 4', 'h 2 198.51.100.8', 'p 2 7000 4', 'x 3 5', 'h 3 203.0.113.9', 'p 3 9000 5', 'd 3 dev.example'] as $line) {
+            $parser->feed($line);
+        }
+
+        $hops = $parser->hops();
+
+        $this->assertSame(['10.0.0.1', null, '198.51.100.8', '203.0.113.9'], array_column($hops, 'address'));
+        $this->assertSame(['198.51.100.8', '198.51.100.9'], $hops[2]->addresses);
+        $this->assertSame(6.0, $hops[2]->avgMs);
+        $this->assertSame('dev.example', $hops[3]->name);
+    }
 }
