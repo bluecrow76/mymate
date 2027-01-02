@@ -8,10 +8,13 @@ use App\Jobs\RunTraceroutesJob;
 use App\Models\Map;
 use App\Models\TraceTarget;
 use App\Models\User;
+use App\Support\PollStats;
 use App\Support\TracerouteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Queue;
+use Laravel\Horizon\Contracts\MetricsRepository;
+use Laravel\Horizon\Contracts\WorkloadRepository;
 use Tests\TestCase;
 
 class TraceroutesApiTest extends TestCase
@@ -167,5 +170,32 @@ class TraceroutesApiTest extends TestCase
 
         $this->getJson("/api/devices/{$device->id}/traceroutes")->assertOk()->assertJsonPath('data.comparison.now.hops.0.device', null);
         $this->getJson("/api/devices/{$hidden->id}/traceroutes")->assertNotFound();
+    }
+
+    public function test_the_polling_load_says_whether_traces_keep_up(): void
+    {
+        $this->actingAsUser();
+        $load = function (float $wait = 0): array {
+            $this->mock(WorkloadRepository::class)->shouldReceive('get')->andReturn([['name' => 'traceroute', 'length' => 3, 'wait' => $wait, 'processes' => 1]]);
+            $data = $this->getJson('/api/settings/polling-load')->assertOk()->json('data');
+
+            return [$data['traceroutes'], collect($data['pools'])->firstWhere('queue', 'traceroute')];
+        };
+        $this->assertSame([null, null], $load());
+
+        app(TracerouteSettings::class)->save(['enabled' => true]);
+        $t = $this->target();
+        $t->update(['next_run_at' => now()->subMinute()]);
+        PollStats::recordFailure('traceroute');
+        $this->mock(MetricsRepository::class)->shouldReceive('runtimeForJob')->andReturn(15800.4);
+
+        [$figures, $pool] = $load(40); // a few waiting is normal with one worker
+        $this->assertSame(['devices' => 1, 'interval_minutes' => 360, 'batch' => 10, 'average_ms' => 15800, 'late' => 0, 'failed_last_hour' => 1], $figures);
+        $this->assertSame(['MYMATE_TRACEROUTE_PROCESSES', false], [$pool['env'], $pool['behind']]);
+        $this->assertTrue($load(400)[1]['behind']);
+
+        $t->update(['next_run_at' => now()->subMinutes(10)]);
+        [$figures, $pool] = $load();
+        $this->assertSame([1, true], [$figures['late'], $pool['behind']]);
     }
 }

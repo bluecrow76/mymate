@@ -1,12 +1,12 @@
 import { ArrowsClockwise, Gauge } from '@phosphor-icons/react';
-import { usePollingLoad, type PollingBatches, type PollingPool, type PollingRecommendation } from '../api/pollingLoad';
+import { usePollingLoad, type PollingBatches, type PollingLoad, type PollingPool, type PollingRecommendation } from '../api/pollingLoad';
 
 type Level = 'ok' | 'warn' | 'down';
 
 const DOT: Record<Level, string> = { ok: 'bg-emerald-400', warn: 'bg-amber-400', down: 'bg-rose-400' };
 
 const KIND_LABEL: Record<PollingBatches['kind'], string> = { ping: 'Ping sweeps', interfaces: 'Interface polls', metrics: 'Device metrics' };
-const QUEUE_LABEL: Record<PollingPool['queue'], string> = { ping: 'Ping', poll: 'Polling', discover: 'Discovery', agent: 'Agent data' };
+const QUEUE_LABEL: Record<PollingPool['queue'], string> = { ping: 'Ping', poll: 'Polling', discover: 'Discovery', agent: 'Agent data', traceroute: 'Traceroutes' };
 const QUEUE_NOTE: Partial<Record<PollingPool['queue'], string>> = {
     poll: 'Also checks for alerts and sends them',
     agent: 'One worker on purpose: results are stored in order',
@@ -78,6 +78,28 @@ function Recommendation({ rec }: { rec: PollingRecommendation }) {
                 <p key={n}>{n}</p>
             ))}
             {change && <p className="text-white/45">Set these in the server&apos;s environment, then recreate the app container (or restart Horizon and the poll loop).</p>}
+        </div>
+    );
+}
+
+function Traceroutes({ t }: { t: NonNullable<PollingLoad['traceroutes']> }) {
+    const hours = t.interval_minutes / 60;
+    const every = hours === 0 ? 'only around alerts' : hours === 1 ? 'every hour' : `every ${hours} hours`;
+    return (
+        <div>
+            <h3 className="mb-1.5 text-xs font-semibold text-white/60">Traceroutes</h3>
+            <p className="text-xs leading-relaxed text-white/70">
+                <span className="font-mono tabular-nums text-white/85">{t.devices}</span> {t.devices === 1 ? 'device' : 'devices'}, {every}.{' '}
+                {t.average_ms !== null && (
+                    <>
+                        A batch of up to {t.batch} takes <span className="font-mono tabular-nums text-white/85">{secs(t.average_ms)}</span> on average.
+                    </>
+                )}
+            </p>
+            <p className="mt-1 text-[11px] text-white/40">
+                {t.late > 0 && <span className="text-amber-200">{t.late} more than 5 minutes late. </span>}
+                {t.failed_last_hour === 0 ? 'None failed in the last hour.' : `${t.failed_last_hour} failed in the last hour (no hop answered).`}
+            </p>
         </div>
     );
 }
@@ -198,6 +220,8 @@ export function PollingLoadSection() {
                             })}
                         </ul>
                     </div>
+
+                    {data.traceroutes && <Traceroutes t={data.traceroutes} />}
 
                     <Recommendation rec={data.recommendation} />
                 </div>

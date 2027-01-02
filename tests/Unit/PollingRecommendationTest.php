@@ -197,7 +197,7 @@ class PollingRecommendationTest extends TestCase
     }
 
     /** A fleet of 2000 pinged every 5s whose sweeps take $fixed seconds plus $each per device. */
-    private function ping(float $fixed, float $each, array $with = []): array
+    private function ping(float $fixed, float $each, array $with = [], bool $top = false): array
     {
         $runs = [];
         for ($t = self::NOW - 890; $t <= self::NOW; $t += 5) {
@@ -206,8 +206,8 @@ class PollingRecommendationTest extends TestCase
 
         return $this->recommend(['ping' => [
             'shards' => 1, 'interval' => 5, 'device_ids' => range(1, 2000), 'runs' => $runs, 'fixed_ms' => (int) ($fixed * 1000),
-            'workers' => 2, 'running' => 1, ...$with,
-        ], 'deviceIds' => []]);
+            'workers' => 2, 'running' => 1, ...($top ? [] : $with),
+        ], 'deviceIds' => [], ...($top ? $with : [])]);
     }
 
     public function test_a_short_ping_sweep_needs_no_change(): void
@@ -234,5 +234,17 @@ class PollingRecommendationTest extends TestCase
 
         $this->assertArrayNotHasKey('MYMATE_PING_SHARDS', $this->suggested($r));
         $this->assertStringContainsString('longer ping interval', $r['notes'][0]);
+    }
+
+    public function test_traceroute_workers_are_only_raised_when_traces_need_them(): void
+    {
+        $runs = ['interfaces' => $this->runs(range(1, 200), 16, fn () => 0.3)];
+
+        // 145 devices every 6 hours at 15.8s a batch keep a tenth of a worker busy
+        $this->assertSame('ok', $this->recommend(['runs' => $runs, 'traceWorkers' => 1, 'traceRunning' => 1, 'traceDemand' => 0.106])['status']);
+        $this->assertSame('ok', $this->recommend(['runs' => $runs])['status']); // off
+        $busy = ['traceWorkers' => 1, 'traceRunning' => 1, 'traceDemand' => 2.4];
+        $this->assertSame(['MYMATE_TRACEROUTE_PROCESSES' => 4], $this->suggested($this->recommend(['runs' => $runs, ...$busy])));
+        $this->assertSame(4, $this->suggested($this->ping(1.0, 0.0003, $busy, top: true))['MYMATE_TRACEROUTE_PROCESSES']);
     }
 }

@@ -23,7 +23,9 @@ of commit subjects.
   the same routes doesn't count as a change, and when a route does change the page says how many other
   devices changed at the same time. Alerts link to their trace. Healthy routes are kept for 90 days and
   alert traces for 400, both adjustable. Traces start from the My Mate server, so devices polled by an
-  agent aren't traced. **Restart Horizon after upgrading**: the traces have their own queue.
+  agent aren't traced. Polling load shows whether they're keeping up, and recommends a value for
+  `MYMATE_TRACEROUTE_PROCESSES` (1 unless set) if they aren't. **Restart Horizon after upgrading**: the
+  traces have their own queue.
 - AS/ASN lookups (Settings → Engine): My Mate can work out which provider announces a public
   address. Off by default, and while it's off nothing is downloaded or sent. **Local** keeps the
   IPtoASN list in My Mate's own database (about 60 MB, IPv4 and IPv6), downloaded every month or

@@ -6,7 +6,8 @@ use App\Services\Polling\PollDispatcher;
 
 /**
  * Works out, from the measured polling load, whether MYMATE_POLL_SHARDS, MYMATE_POLL_PROCESSES,
- * MYMATE_DISCOVER_PROCESSES, MYMATE_PING_SHARDS or MYMATE_PING_PROCESSES need raising and to what. Figures in, advice out: PollingLoad gathers
+ * MYMATE_DISCOVER_PROCESSES, MYMATE_PING_SHARDS, MYMATE_PING_PROCESSES or MYMATE_TRACEROUTE_PROCESSES
+ * need raising and to what. Figures in, advice out: PollingLoad gathers
  * them. Every suggested value is computed from the measurements; the constants are only the
  * targets it aims for.
  *
@@ -52,6 +53,7 @@ final class PollingRecommendation
      * @param  float|null  $discoverDemand  workers discovery keeps busy; null = not known
      * @param  int|null  $spareConnections  database connections free for more workers; null = not known
      * @param  array{shards: int, interval: int, device_ids: list<int>, runs: array<int, list<array{int, int}>>, fixed_ms: int, workers: int|null, running: int|null}|null  $ping
+     * @param  float|null  $traceDemand  workers the stored traceroutes keep busy; null = off, or not known
      * @return array{status: string, ready_in_seconds: int|null, busy_percent: int|null, slowest_percent: int|null, changes: list<array{env: string, current: int, suggested: int, reason: string}>, notes: list<string>}
      */
     public static function for(
@@ -68,6 +70,9 @@ final class PollingRecommendation
         ?float $discoverDemand,
         ?int $spareConnections,
         ?array $ping = null,
+        ?int $traceWorkers = null,
+        ?int $traceRunning = null,
+        ?float $traceDemand = null,
     ): array {
         $runs = array_filter(array_map(fn (array $byShard): array => array_filter($byShard), $runs));
 
@@ -99,7 +104,12 @@ final class PollingRecommendation
             array_push($notes, ...$pingNotes);
             $spareConnections = $spareConnections === null ? null : max(0, $spareConnections - $used);
         }
+        $trace = fn (?int $spare): array => self::workers('MYMATE_TRACEROUTE_PROCESSES', 'Tracing', $traceDemand ?? 0.0, $traceWorkers, $traceRunning, $spare);
         if ($deviceIds === []) {
+            [$change, $note] = $trace($spareConnections);
+            $changes = array_values(array_filter([...$changes, $change]));
+            $notes = array_values(array_filter([...$notes, $note]));
+
             return self::result($changes !== [] ? 'change' : 'ok', changes: $changes, notes: array_values(array_unique($notes)));
         }
 
@@ -118,12 +128,16 @@ final class PollingRecommendation
         $changes[] = $change;
         $notes[] = $note;
 
+        $left = $spareConnections === null ? null : max(0, $spareConnections - $used);
         if ($discoverDemand !== null) {
-            $left = $spareConnections === null ? null : max(0, $spareConnections - $used);
-            [$change, $note] = self::workers('MYMATE_DISCOVER_PROCESSES', 'Discovery', $discoverDemand, $discoverWorkers, $discoverWorkers, $left);
+            [$change, $note, $used] = self::workers('MYMATE_DISCOVER_PROCESSES', 'Discovery', $discoverDemand, $discoverWorkers, $discoverWorkers, $left);
             $changes[] = $change;
             $notes[] = $note;
+            $left = $left === null ? null : max(0, $left - $used);
         }
+        [$change, $note] = $trace($left);
+        $changes[] = $change;
+        $notes[] = $note;
 
         $changes = array_values(array_filter($changes));
 

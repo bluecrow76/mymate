@@ -11,6 +11,7 @@ use App\Models\TraceRoute;
 use App\Models\TraceRun;
 use App\Models\TraceTarget;
 use App\Services\Trace\Tracer;
+use App\Support\PollStats;
 use App\Support\TracerouteSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -180,6 +181,7 @@ class DispatchTraceroutesTest extends TestCase
         $this->assertNull($b->refresh()->last_run_at);
         $this->assertFalse(Cache::has(RunTraceroutesJob::runningKey($a->id)));
         $this->assertTrue(Cache::has(RunTraceroutesJob::failedKey($b->id)));
+        $this->assertSame(1, PollStats::failuresLastHour('traceroute'));
     }
 
     public function test_pruning_follows_the_keep_times_and_spares_open_alerts(): void
