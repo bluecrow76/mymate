@@ -5,8 +5,10 @@ namespace App\Support;
 use App\Enums\PollMethod;
 use App\Jobs\DiscoverInterfacesJob;
 use App\Jobs\ReadNeighborsJob;
+use App\Jobs\RunTraceroutesJob;
 use App\Models\Agent;
 use App\Models\Device;
+use App\Models\TraceTarget;
 use App\Services\Ping\FpingRunner;
 use App\Services\Ping\Pinger;
 use App\Services\Polling\PingDispatcher;
@@ -25,6 +27,8 @@ use Throwable;
  *  - pools: the configured worker limit for the ping, poll and discover queues (and the agent one
  *    when there are agents), and from Horizon's live workload the workers running, jobs waiting,
  *    Horizon's estimate of the wait, and whether that means the queue isn't keeping up.
+ *  - traceroutes: when they're on, how many devices, how long a batch takes, and whether any are
+ *    late or failed.
  *  - shards: how many, and how the polled devices spread over them.
  *  - batches: per kind (ping, interfaces, metrics) the recent batch times against the interval they
  *    have to fit in, and how many were skipped because the shard's previous one was still running.
@@ -42,15 +46,19 @@ class PollingLoad
     /** Agent results waiting longer than this mean the site's state on screen is out of date. */
     private const AGENT_WAIT = 30;
 
+    /** A trace that waits this long after it was due is late, in seconds. */
+    private const TRACE_LATE = 300;
+
     /** Queue => [Horizon supervisor, env variable; null = fixed on purpose]. */
     private const POOLS = [
         'ping' => ['supervisor-ping', 'MYMATE_PING_PROCESSES'],
         'poll' => ['supervisor-poll', 'MYMATE_POLL_PROCESSES'],
         'discover' => ['supervisor-discover', 'MYMATE_DISCOVER_PROCESSES'],
         'agent' => ['supervisor-agent', null],
+        'traceroute' => ['supervisor-traceroute', 'MYMATE_TRACEROUTE_PROCESSES'],
     ];
 
-    public function __construct(private readonly Settings $settings) {}
+    public function __construct(private readonly Settings $settings, private readonly TracerouteSettings $traceSettings) {}
 
     /** @return array<string, mixed> */
     public function report(): array
@@ -63,14 +71,16 @@ class PollingLoad
             'metrics' => max(5, (int) config('mymate.device_metrics.interval', 30)),
         ];
 
-        $pools = $this->pools($intervals['ping']);
+        $traceroutes = $this->traceroutes();
+        $pools = $this->pools($intervals['ping'], $traceroutes);
 
         return [
             'pools' => $pools,
             'shards' => $this->shards($shards),
             'batches' => array_map(fn (string $kind): array => $this->batches($kind, PollStats::shardCount($kind), $intervals[$kind]), PollStats::KINDS),
+            'traceroutes' => $traceroutes,
             'window_seconds' => self::WINDOW,
-            'recommendation' => $this->recommendation($pools, $shards, $intervals),
+            'recommendation' => $this->recommendation($pools, $shards, $intervals, $traceroutes),
         ];
     }
 
@@ -88,8 +98,11 @@ class PollingLoad
         return $value === null ? null : (int) $value;
     }
 
-    /** @return list<array<string, mixed>> */
-    private function pools(int $pingInterval): array
+    /**
+     * @param  array<string, mixed>|null  $traceroutes
+     * @return list<array<string, mixed>>
+     */
+    private function pools(int $pingInterval, ?array $traceroutes): array
     {
         $workload = [];
         try {
@@ -103,7 +116,7 @@ class PollingLoad
 
         $out = [];
         foreach (self::POOLS as $queue => [$supervisor, $env]) {
-            if ($queue === 'agent' && ! Agent::query()->exists()) {
+            if (($queue === 'agent' && ! Agent::query()->exists()) || ($queue === 'traceroute' && $traceroutes === null)) {
                 continue;
             }
             $row = $workload[$queue] ?? null;
@@ -122,12 +135,13 @@ class PollingLoad
                 // Jobs arrive in bursts, so some waiting is normal. What's too much differs: a sweep
                 // has to run before the next one is due, and discovery has its whole interval (it
                 // also reads every device at once when the loop starts).
-                'behind' => $live && $waiting > 0 && match ($queue) {
+                'behind' => ($queue === 'traceroute' && $traceroutes['late'] > 0) || ($live && $waiting > 0 && match ($queue) {
                     'ping' => $wait >= $pingInterval,
                     'discover' => $wait >= $this->discoverInterval(),
                     'agent' => $wait >= self::AGENT_WAIT,
+                    'traceroute' => $wait >= self::TRACE_LATE,
                     default => $configured !== null && $running >= $configured,
-                },
+                }),
             ];
         }
 
@@ -137,15 +151,17 @@ class PollingLoad
     /**
      * @param  list<array<string, mixed>>  $pools
      * @param  array<string, int>  $intervals
+     * @param  array<string, mixed>|null  $traceroutes
      * @return array<string, mixed>
      */
-    private function recommendation(array $pools, int $shards, array $intervals): array
+    private function recommendation(array $pools, int $shards, array $intervals, ?array $traceroutes): array
     {
         $runs = [];
         foreach (PollStats::POLL_KINDS as $kind) {
             $runs[$kind] = PollStats::runsByShard($kind, $shards, self::WINDOW);
         }
-        ['ping' => $ping, 'poll' => $poll, 'discover' => $discover] = array_column($pools, null, 'queue');
+        $byQueue = array_column($pools, null, 'queue');
+        ['ping' => $ping, 'poll' => $poll, 'discover' => $discover] = $byQueue;
         $pingShards = PollStats::shardCount('ping');
 
         return PollingRecommendation::for(
@@ -170,7 +186,50 @@ class PollingLoad
                 'workers' => $ping['configured'],
                 'running' => $ping['running'],
             ],
+            traceWorkers: $byQueue['traceroute']['configured'] ?? null,
+            traceRunning: $byQueue['traceroute']['running'] ?? null,
+            traceDemand: $this->traceDemand($traceroutes),
         );
+    }
+
+    /** @return array<string, mixed>|null null while traceroutes are off */
+    private function traceroutes(): ?array
+    {
+        $settings = $this->traceSettings->all();
+        if (! $settings['enabled']) {
+            return null;
+        }
+        try {
+            $ms = app(MetricsRepository::class)->runtimeForJob(RunTraceroutesJob::class);
+        } catch (Throwable) {
+            $ms = 0;
+        }
+
+        return [
+            'devices' => TraceTarget::query()->where('active', true)->count(),
+            'interval_minutes' => $settings['interval_minutes'],
+            'batch' => max(1, (int) config('mymate.traceroutes.batch', 10)),
+            'average_ms' => $ms > 0 ? (int) round($ms) : null,
+            // the command that queues them moves this on, so a time in the past means it didn't get to it
+            'late' => TraceTarget::query()->where('active', true)->where('next_run_at', '<', now()->subSeconds(self::TRACE_LATE))->count(),
+            'failed_last_hour' => PollStats::failuresLastHour('traceroute'),
+        ];
+    }
+
+    /**
+     * How many workers the scheduled traces keep busy. The ones due in a minute are queued together,
+     * in batches that run their traces side by side, so a batch takes as long as its slowest trace.
+     *
+     * @param  array<string, mixed>|null  $t
+     */
+    private function traceDemand(?array $t): ?float
+    {
+        if ($t === null || $t['average_ms'] === null || $t['interval_minutes'] === 0) {
+            return null;
+        }
+        $due = $t['devices'] / $t['interval_minutes'];
+
+        return ($due < 1 ? $due : ceil($due / $t['batch'])) * $t['average_ms'] / 1000 / 60;
     }
 
     /** The part of a ping sweep that's waiting for replies, whatever the number of devices. */

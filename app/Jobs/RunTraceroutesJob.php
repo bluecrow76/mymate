@@ -7,6 +7,7 @@ use App\Enums\TraceReason;
 use App\Models\TraceTarget;
 use App\Services\Trace\Tracer;
 use App\Support\EngineLog;
+use App\Support\PollStats;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -57,6 +58,7 @@ class RunTraceroutesJob implements ShouldQueue
             foreach ($jobs as $id => $b) {
                 if (($results[$id] ?? null) === null) {
                     Cache::put(self::failedKey($id), true, now()->addMinutes(10));
+                    PollStats::recordFailure('traceroute');
 
                     continue;
                 }
@@ -79,6 +81,7 @@ class RunTraceroutesJob implements ShouldQueue
         foreach ($this->batch as $b) {
             Cache::forget(self::runningKey($b['target_id']));
             Cache::put(self::failedKey($b['target_id']), true, now()->addMinutes(10));
+            PollStats::recordFailure('traceroute');
         }
     }
 }

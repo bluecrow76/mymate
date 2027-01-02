@@ -4187,8 +4187,8 @@ paths:
       summary: How busy the poll workers and shards are
       description: >-
         Admin only, read-only. The worker limits for the ping, poll and discover queues (set by
-        MYMATE_PING_PROCESSES, MYMATE_POLL_PROCESSES and MYMATE_DISCOVER_PROCESSES), and the agent queue
-        when there are agents, with Horizon's live workers, waiting jobs, estimated wait and whether
+        MYMATE_PING_PROCESSES, MYMATE_POLL_PROCESSES and MYMATE_DISCOVER_PROCESSES), the agent queue
+        when there are agents and the traceroute one while traceroutes are on, with Horizon's live workers, waiting jobs, estimated wait and whether
         the queue is falling behind; the shard count (MYMATE_POLL_SHARDS) and how the polled devices spread
         over it; and, per batch kind, the batch times over the last 15 minutes against the interval
         and the batches skipped in the last hour because the shard was still busy. Live figures are
@@ -4209,7 +4209,7 @@ paths:
                         items:
                           type: object
                           properties:
-                            queue: { type: string, enum: [ping, poll, discover, agent] }
+                            queue: { type: string, enum: [ping, poll, discover, agent, traceroute] }
                             env: { type: string, nullable: true }
                             configured: { type: integer, nullable: true }
                             running: { type: integer, nullable: true }
@@ -4236,11 +4236,22 @@ paths:
                             typical_ms: { type: integer, nullable: true }
                             worst_ms: { type: integer, nullable: true }
                             skipped_last_hour: { type: integer }
+                      traceroutes:
+                        type: object
+                        nullable: true
+                        description: Null while stored traceroutes are off.
+                        properties:
+                          devices: { type: integer }
+                          interval_minutes: { type: integer, description: 0 = only around alerts. }
+                          batch: { type: integer, description: Most traces in one batch. }
+                          average_ms: { type: integer, nullable: true }
+                          late: { type: integer, description: More than 5 minutes past due and not queued yet. }
+                          failed_last_hour: { type: integer }
                       window_seconds: { type: integer }
                       recommendation:
                         type: object
                         description: >-
-                          Whether the shard or worker settings for pinging, polling and discovery
+                          Whether the shard or worker settings for pinging, polling, discovery and traceroutes
                           need raising and to what, worked out from the batch times of the window, the
                           workers' time in use and the database connections free. "measuring" until a
                           full window has passed since the poll loop started or the shard count changed.

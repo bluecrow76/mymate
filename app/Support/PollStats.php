@@ -78,6 +78,23 @@ final class PollStats
     /** Count a batch that was dropped because its shard was still busy with the previous one. */
     public static function recordSkip(string $kind): void
     {
+        self::count($kind);
+    }
+
+    /** Count work that ran and came to nothing. */
+    public static function recordFailure(string $kind): void
+    {
+        self::count("{$kind}-failed");
+    }
+
+    /** Failures in roughly the last hour. */
+    public static function failuresLastHour(string $kind): int
+    {
+        return self::skipsLastHour("{$kind}-failed");
+    }
+
+    private static function count(string $kind): void
+    {
         try {
             $key = self::skipsKey($kind, intdiv(now()->getTimestamp(), self::BUCKET));
             Cache::add($key, 0, now()->addHours(2));

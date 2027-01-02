@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { apiClient } from '../../../lib/apiClient';
 
 export interface PollingPool {
-    queue: 'ping' | 'poll' | 'discover' | 'agent'; // agent: only when there are agents
+    queue: 'ping' | 'poll' | 'discover' | 'agent' | 'traceroute'; // the last two: only when there are agents, or traceroutes are on
     env: string | null; // null: fixed, nothing to set
     configured: number | null;
     running: number | null; // live figures are null when Horizon can't be reached
@@ -35,6 +35,8 @@ export interface PollingLoad {
     pools: PollingPool[];
     shards: { count: number; env: string; devices: number; per_shard_avg: number; per_shard_max: number };
     batches: PollingBatches[];
+    /** null while traceroutes are off */
+    traceroutes: { devices: number; interval_minutes: number; batch: number; average_ms: number | null; late: number; failed_last_hour: number } | null;
     window_seconds: number;
     recommendation: PollingRecommendation;
 }
